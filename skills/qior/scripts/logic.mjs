@@ -12,7 +12,7 @@ export function validatePacket(input) {
     questions: []
   };
   if (!Number.isSafeInteger(packet.revision) || packet.revision < 1) throw Error('Revision must be a positive integer.');
-  if (!Array.isArray(input.questions) || !input.questions.length || input.questions.length > 20) throw Error('Supply 1–20 questions.');
+  if (!Array.isArray(input.questions) || !input.questions.length) throw Error('Supply at least one question.');
   const seen = new Set();
   packet.questions = input.questions.map(q => {
     const id = String(q.id);
