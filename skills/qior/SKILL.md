@@ -31,8 +31,8 @@ That is the whole question: question, implications, then options. Keep the
 language direct. Do not add extra explanation blocks to fill space.
 
 Keep question IDs stable across the conversation. Put blocking questions
-first. Use at most 20 questions per sheet and increment its revision when
-you change the questions, options, or pictures.
+first. Increment the sheet's revision when you change the questions,
+options, or pictures.
 
 ## Generate the sheet
 

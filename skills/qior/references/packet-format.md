@@ -22,7 +22,7 @@ Supply UTF-8 JSON. The renderer uses only Node built-ins. See
 `id`, `revision`, `title`, and `questions` are required. Revisions are positive
 integers. Use a packet ID that is unique within the project. Keep question IDs
 stable, using positive numbers as strings or Q followed by a positive number,
-such as `"1"` or `"Q123"`. A packet holds one to twenty questions.
+such as `"1"` or `"Q123"`.
 
 `question` is one sentence ending in a question mark. `implications` is a
 single string of one or two sentences describing what the answer influences

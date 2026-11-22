@@ -26,8 +26,8 @@ This sets the initial view users see when they open the dashboard.
 (b) Card layout.
 ```
 
-Keep IDs stable. Ask blocking questions first. Stack at most 20 questions
-at a time. Use plain language and short sentences.
+Keep IDs stable. Ask blocking questions first. Use plain language and short
+sentences.
 
 Accept clear shorthand, custom answers, and notes. Echo explicit decisions
 briefly, then act within existing authorization. Ask only about ambiguous
