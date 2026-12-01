@@ -139,6 +139,27 @@ the answers through the originating conversation. A generated HTML or saved
 progress file contains its question content and embedded pictures. Share it
 only where you intend that content to go.
 
+## T3 delegation
+
+A skill for agents running inside [T3 Code](https://github.com/pingdotgg/t3code).
+It starts every sub-agent with T3's async `delegate_task` instead of the
+harness's own sub-agent tool, which on Kiro blocks the whole turn until the
+child finishes. You can keep talking to the parent while children run, and
+their results arrive when they're done.
+
+```sh
+npx skills add cdelog/skills --skill t3-delegation
+```
+
+It covers a "do this and report" mode, an admin mode for multi-step work
+you aren't watching, a brief template, and a fixed report format for children.
+It adds to T3 Code's built-in orchestration rules and doesn't repeat them.
+
+The skill applies only when T3 Code's MCP tools are present. In other
+environments the agent reads the skill's description, finds no T3 tools, and
+uses its normal sub-agent tools. Tested with Kiro CLI 3.5 on Claude Opus 5.5,
+inside T3 Code 0.1.7 and in plain Kiro.
+
 ## Development
 
 ```sh
@@ -182,6 +203,9 @@ skills/qior/
   assets/                  Fixed HTML, CSS, and browser JavaScript
   examples/                Synthetic questions and pictures
   references/              Input guide and JSON schema
+  LICENSE                  License retained when the folder is copied
+skills/t3-delegation/
+  SKILL.md                 Sub-agent rules for T3 Code
   LICENSE                  License retained when the folder is copied
 steering/qior.md           Text-only instructions
 docs/demo/                 Demo packet and pictures for the published page
