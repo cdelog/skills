@@ -21,6 +21,8 @@ HTML, layout, and interaction code.
 - Question: one sentence asking what the user needs to decide.
 - Implications: one or two plain sentences explaining what the answer
   influences and how.
+- When a question names a pull request, issue or page, include its full
+  HTTPS URL in the implications so the sheet links to it.
 - Options: two to four short, distinct answers. Put A first. When you have a
   recommendation, put it in A and set `recommended` to `true`.
 - When exactly two options need the user's judgment and you have no firm

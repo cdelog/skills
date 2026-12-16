@@ -1,6 +1,14 @@
 'use strict';
 const $ = selector => document.querySelector(selector);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function linkedText(value) {
+  // Stop at escaped quotes and angle brackets, but keep query string ampersands.
+  return esc(value).replace(/\bhttps:\/\/(?:&amp;|[^\s&])+/gi, match => {
+    const url = match.replace(/(?<!&amp)[.,);]+$/, '');
+    if (!URL.canParse(url)) return match;
+    return `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>${match.slice(url.length)}`;
+  });
+}
 let packet = null;
 let answers = Object.create(null);
 let zoomSource = null;
@@ -34,11 +42,11 @@ function render() {
     return `<article class="question" data-id="${esc(q.id)}">
       <div class="question-head"><span class="eyebrow">${esc(q.id)} / ${q.kind === 'comparison' ? 'Picture comparison' : 'Question'}</span><span class="answer-status">${selected}</span></div>
       <h2>${esc(q.question)}</h2>
-      <p class="implications">${esc(q.implications)}</p>
+      <p class="implications">${linkedText(q.implications)}</p>
       ${q.images.length ? `<div class="pictures">${q.images.map((img,i)=>`<figure><button class="image-button" data-zoom="${i}" aria-label="Enlarge picture ${i ? 'B' : 'A'}"><img src="${esc(img.src)}" alt="${esc(img.alt)}"></button><figcaption>${i?'B':'A'} · ${esc(img.alt)}</figcaption></figure>`).join('')}</div>` : ''}
       <div class="options">${q.options.map((option,i)=>{
         const letter=String.fromCharCode(97+i);
-        return `<button class="option" data-option="${letter}" aria-pressed="${a.type === 'option' && a.value === letter}"><span class="letter">${letter}</span><span>${esc(option)}${i===0 && q.recommended ? '<span class="recommend-tag">Recommended</span>' : ''}${i===1 && q.considerB ? `<span class="consider-b">Consider (b) because ${esc(q.considerB)}</span>` : ''}</span></button>`;
+        return `<button class="option" data-option="${letter}" aria-pressed="${a.type === 'option' && a.value === letter}"><span class="letter">${letter}</span><span>${linkedText(option)}${i===0 && q.recommended ? '<span class="recommend-tag">Recommended</span>' : ''}${i===1 && q.considerB ? `<span class="consider-b">Consider (b) because ${linkedText(q.considerB)}</span>` : ''}</span></button>`;
       }).join('')}</div>
       ${a.type === 'option' ? '' : `<div class="actions">${[['custom','Custom answer'],['clarify','Ask a question'],['defer','Decide later']].map(([type,label])=>`<button class="special" data-type="${type}" aria-pressed="${a.type===type}">${label}</button>`).join('')}<button class="special clear" data-clear="true" aria-label="Clear response for ${esc(q.id)}">Clear</button></div>`}
       <label class="note-label" for="note-${esc(q.id)}">${a.type==='clarify'?'What do you need the agent to explain?':a.type==='custom'?'Your decision':'Optional note'}</label>
@@ -62,6 +70,7 @@ function updateOutput() {
 }
 
 $('#questions').addEventListener('click', e => {
+  if (e.target.closest('a')) { e.stopPropagation(); return; }
   const button = e.target.closest('button');
   const card = button?.closest('[data-id]');
   if (!card) return;
