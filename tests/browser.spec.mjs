@@ -122,3 +122,26 @@ test('image preview stays beside the source image in a tall sheet and on a scrol
     await page.getByRole('button',{name:'Close full-size image'}).click();
   }
 });
+
+test('opening an option link leaves the answer unchanged', async ({page, context}) => {
+  await context.route('https://example.org/**', route => route.fulfill({body:'Example'}));
+  await page.goto(target);
+  await page.locator('#loader summary').click();
+  const url = 'https://example.org/' + 'a'.repeat(100);
+  await page.locator('#input-json').fill(JSON.stringify({
+    id:'links', revision:1, title:'Links', questions:[{
+      id:'1', kind:'question', question:'Which page?', implications:'Review ' + url + '.',
+      options:['Open ' + url, 'Keep the current page']
+    }]
+  }));
+  await page.locator('#load-json').click();
+  await page.setViewportSize({width:375,height:700});
+  await expect(page.locator('.implications a')).toHaveAttribute('href',url);
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(375);
+  const popup = page.waitForEvent('popup');
+  await page.locator('.option a').click();
+  await expect(await popup).toHaveURL(url);
+  await expect(page.locator('[data-option="a"]')).toHaveAttribute('aria-pressed','false');
+  await page.locator('.option .letter').first().click();
+  await expect(page.locator('[data-option="a"]')).toHaveAttribute('aria-pressed','true');
+});
