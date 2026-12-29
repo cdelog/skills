@@ -48,15 +48,17 @@ export function wakeMessage(reason, {project, source, count}) {
     : `[QIOR pool, automated notice] The owner is about to answer questions for ${project}. Bring your list up to date: read your inbox, then send one update with "complete": true and only the questions that still need the owner. An empty list is a good answer. Do not add questions to fill it. See the list with:\nnode "${CLI}" list ${who}`;
 }
 
+// Waking an agent can take seconds, so nobody waits for it. A failure shows on the page.
+export function wakeAgents(pool, command, reason, targets) {
+  if (command) for (const t of targets) if (t.address) runWake(command, t.address, wakeMessage(reason, t))
+    .then(error => pool.wakeResult(t, error)).catch(error => console.error(`QIOR pool: ${error.message}`));
+}
+
 export async function startServer({pool, home, port = 4747, allowHosts = [], quietMs = 120_000, wake}) {
   const config = await readConfig(home);
   const command = wake || config.wake;
   const hosts = new Set([...allowHosts, ...(config.allowHosts || [])].map(h => h.toLowerCase()));
-  // Waking an agent can take seconds, so nobody waits for it. A failure shows on the page.
-  const notify = (reason, targets) => {
-    if (command) for (const t of targets) if (t.address) runWake(command, t.address, wakeMessage(reason, t))
-      .then(error => pool.wakeResult(t, error)).catch(error => console.error(`QIOR pool: ${error.message}`));
-  };
+  const notify = (reason, targets) => wakeAgents(pool, command, reason, targets);
   const localHost = host => /^(?:localhost|127\.0\.0\.1|\[::1\])$/.test(host.replace(/:\d+$/, ''));
 
   const handle = async (req, res) => {
