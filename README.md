@@ -18,10 +18,12 @@ npx skills add cdelog/skills --skill qior
 
 QIOR, pronounced choir, means Question, Implications, Options, Recommendation.
 An agent prepares a question sheet, you choose answers, then copy the reply
-back into the conversation. Questions can include side by side pictures.
+back into the conversation. Questions can compare pictures or live HTML pages
+side by side.
 
 Each item contains one question sentence, one or two sentences explaining
-what the answer influences, then two to four options. A comes first and
+what the answer influences, then two to four options, or up to twelve when
+comparing files. A comes first and
 carries the recommendation when there is one. The optional note stays visible
 after selection. Clicking a selected option again clears the selection.
 
@@ -47,8 +49,9 @@ option hides the alternate controls. Click the option again to deselect it.
 
 ![A question with option A selected and an optional note explaining the decision.](docs/screenshots/choose-an-answer.png)
 
-For a visual decision, compare the two pictures and choose a direction. Click
-either picture to enlarge it near its original position on the page.
+For a visual decision, compare 2 to 12 photos, screenshots, or live HTML pages.
+Click one to open it full screen. There you can flip between options in place,
+see them all side by side, view actual pixels, and choose.
 
 ![Two design pictures side by side, with option B selected and a note about the colored header.](docs/screenshots/compare-pictures.png)
 
@@ -132,7 +135,7 @@ instructions already there. In Kiro, a project steering path is
 `.kiro/steering/qior.md`.
 
 The note is independent of the skill and requires no Node installation. Use
-the skill when you want interactive HTML sheets and picture comparisons.
+the skill when you want interactive HTML sheets and file comparisons.
 
 ## Generate a sheet
 
@@ -158,6 +161,15 @@ node skills/qior/scripts/qior.mjs viewer --out output/viewer.html
 The viewer accepts question JSON or a saved progress file. Its answers live
 in the current tab until you copy or save them. It uses no browser storage.
 
+Compare files without writing any JSON. Pictures and HTML pages can be mixed:
+
+```sh
+node skills/qior/scripts/qior.mjs compare "Calm=skills/qior/examples/pages/calm.html" "Night=skills/qior/examples/pages/night.html" --out output/compare.html
+```
+
+A page keeps working inside the comparison. Its local styles, scripts, and
+pictures are folded in, and it runs in a sandbox with no network access.
+
 After installation, use the same commands with the absolute path to the
 installed `scripts/qior.mjs`. The skill folder has everything it needs.
 
@@ -165,7 +177,7 @@ installed `scripts/qior.mjs`. The skill folder has everything it needs.
 
 The renderer and its copied-skill workflow are tested with Node. Browser tests
 cover local HTML, copy fallback, exports, saved progress, selection toggling,
-picture positioning, and a phone-sized viewport. Actual skill loading in each
+picture and live page comparisons, and a phone-sized viewport. Actual skill loading in each
 agent and opening attachments on physical phones need testing in those clients.
 
 A mobile attachment preview may disable scripts. Open the file in a browser
@@ -174,7 +186,7 @@ host's file attachment or download capability to deliver HTML remotely.
 
 The sheet sends nothing automatically and does not resume an agent. Return
 the answers through the originating conversation. A generated HTML or saved
-progress file contains its question content and embedded pictures. Share it
+progress file contains its question content and embedded files. Share it
 only where you intend that content to go.
 
 ## Development

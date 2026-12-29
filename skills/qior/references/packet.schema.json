@@ -20,25 +20,60 @@
       "properties": {
         "alt": {"type": "string", "minLength": 1},
         "path": {"type": "string", "minLength": 1},
-        "src": {"type": "string", "pattern": "^data:image/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$"}
+        "src": {"type": "string", "pattern": "^data:image/(?:png|jpeg|webp|gif|avif|svg\\+xml);base64,[A-Za-z0-9+/]+={0,2}$"},
+        "html": {"type": "string", "minLength": 1, "description": "A complete HTML page, instead of a path."},
+        "width": {"type": "integer", "minimum": 240, "maximum": 3840, "description": "The width an HTML page is laid out at. Defaults to the number in the view's name, or 1280."},
+        "option": {"enum": ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"], "description": "The option this picture shows, within the question's options. Once one image has it, every image must."},
+        "view": {"type": "string", "minLength": 1, "description": "Groups pictures of the same screen across options, such as Desktop 1280. Needs option."}
       },
-      "oneOf": [{"required": ["path"], "not": {"required": ["src"]}}, {"required": ["src"], "not": {"required": ["path"]}}]
+      "dependentRequired": {"view": ["option"]},
+      "oneOf": [{"required": ["path"]}, {"required": ["src"]}, {"required": ["html"]}]
+    },
+    "file": {
+      "description": "A local picture or HTML page, relative to the packet.",
+      "anyOf": [
+        {"type": "string", "minLength": 1},
+        {"type": "object", "required": ["path"], "properties": {"path": {"type": "string", "minLength": 1}, "alt": {"type": "string", "minLength": 1}, "width": {"type": "integer", "minimum": 240, "maximum": 3840}}}
+      ]
+    },
+    "option": {
+      "anyOf": [
+        {"type": "string", "minLength": 1},
+        {
+          "type": "object", "required": ["text"],
+          "properties": {
+            "text": {"type": "string", "minLength": 1},
+            "file": {"$ref": "#/$defs/file"},
+            "files": {"type": "object", "minProperties": 1, "additionalProperties": {"$ref": "#/$defs/file"}, "description": "One file per view, such as Desktop 1280 and Phone 390."}
+          },
+          "oneOf": [{"required": ["file"]}, {"required": ["files"]}]
+        }
+      ]
     },
     "question": {
       "type": "object",
-      "required": ["id", "kind", "question", "implications", "options"],
+      "required": ["id", "question", "implications", "options"],
       "properties": {
         "id": {"type": "string", "pattern": "^(?:Q|q)?[1-9][0-9]*$"},
-        "kind": {"enum": ["question", "comparison"]},
+        "kind": {"enum": ["question", "comparison"], "description": "Defaults to question, or to comparison when options have files."},
         "question": {"type": "string", "minLength": 1, "pattern": "\\?$", "description": "One sentence asking what the user needs to decide."},
         "implications": {"type": "string", "minLength": 1, "description": "One or two sentences explaining what the answer influences and how."},
-        "options": {"type": "array", "minItems": 2, "maxItems": 4, "items": {"type": "string", "minLength": 1}},
+        "options": {"type": "array", "minItems": 2, "maxItems": 12, "items": {"$ref": "#/$defs/option"}, "description": "Two to four, or up to twelve when comparing files. Give every option a file, or none."},
         "recommended": {"type": "boolean", "description": "True only when option A is recommended."},
         "considerB": {"type": "string", "minLength": 1, "description": "An optional reason to consider B, only for two options without a recommendation."},
-        "images": {"type": "array", "maxItems": 2, "items": {"$ref": "#/$defs/image"}}
+        "images": {"type": "array", "maxItems": 24, "items": {"$ref": "#/$defs/image"}, "description": "Without option letters, exactly two: A, then B. With them, 2 to 24, at least one per option and one per option and view."}
       },
       "allOf": [
-        {"if": {"properties": {"kind": {"const": "comparison"}}}, "then": {"required": ["images"], "properties": {"images": {"minItems": 2, "maxItems": 2}}}, "else": {"properties": {"images": {"maxItems": 0}}}},
+        {
+          "if": {"properties": {"options": {"contains": {"type": "object"}}}},
+          "then": {"not": {"required": ["images"]}, "properties": {"options": {"items": {"type": "object"}}}},
+          "else": {
+            "if": {"required": ["kind"], "properties": {"kind": {"const": "comparison"}}},
+            "then": {"required": ["images"], "properties": {"images": {"minItems": 2}}},
+            "else": {"properties": {"images": {"maxItems": 0}, "options": {"maxItems": 4}}}
+          }
+        },
+        {"if": {"properties": {"images": {"contains": {"required": ["option"]}}}, "required": ["images"]}, "then": {"properties": {"images": {"items": {"required": ["option"]}}}}, "else": {"properties": {"images": {"maxItems": 2}}}},
         {"if": {"required": ["considerB"]}, "then": {"properties": {"options": {"minItems": 2, "maxItems": 2}, "recommended": {"const": false}}}}
       ]
     }

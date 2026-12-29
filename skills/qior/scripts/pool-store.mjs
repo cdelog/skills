@@ -1,6 +1,7 @@
 // The pool's state. Agents write through update(), the owner writes through respond().
 // Neither can do the other's part, and an answer nobody has read is never overwritten.
 import {mkdirSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {homedir} from 'node:os';
 import {join, dirname} from 'node:path';
 import {validatePacket, answerRecords} from './logic.mjs';
@@ -23,6 +24,7 @@ CREATE TABLE IF NOT EXISTS items(
 CREATE TABLE IF NOT EXISTS events(
   id INTEGER PRIMARY KEY, item INTEGER NOT NULL REFERENCES items(id), at INTEGER NOT NULL,
   type TEXT NOT NULL, body TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS files(hash TEXT PRIMARY KEY, type TEXT NOT NULL, bytes BLOB NOT NULL);
 CREATE INDEX IF NOT EXISTS events_item ON events(item);
 CREATE INDEX IF NOT EXISTS items_state ON items(state);`;
 
@@ -41,6 +43,19 @@ export function checkIdentity({project, source = 'main', address = ''}) {
   return {project, source, address};
 }
 
+// Compared files are kept once each by content, so a question stays small however large its photos are.
+function splitFiles(images) {
+  const files = [];
+  const entries = images.map(({src, html, ...entry}) => {
+    const match = html === undefined && /^data:([^;]+);base64,/.exec(src);
+    const file = match ? {type:match[1], bytes:Buffer.from(src.slice(match[0].length), 'base64')} : {type:'text/html', bytes:Buffer.from(html)};
+    file.hash = createHash('sha256').update(file.type).update(file.bytes).digest('hex');
+    files.push(file);
+    return {...entry, file:file.hash, ...(match ? {} : {page:true})};
+  });
+  return {entries, files};
+}
+
 function questionBody(q) {
   if (q.kind === 'task') {
     return {task:text(q.task, `${q.key}: task`), detail:q.detail ? text(q.detail, `${q.key}: detail`) : ''};
@@ -52,6 +67,11 @@ function questionBody(q) {
   } catch (error) {
     return fail(`${q.key}: ${error.message.replace(/^Question 1:?\s*/, '')}`);
   }
+}
+
+function withFiles(body) {
+  const {entries, files} = splitFiles(body.images || []);
+  return {body:body.images ? {...body, images:entries} : body, files};
 }
 
 export async function openPool(home = poolHome()) {
@@ -97,8 +117,8 @@ class Pool {
       const key = keyed(q);
       if (seen.has(key.toLowerCase())) fail(`${key} appears twice.`);
       seen.add(key.toLowerCase());
-      return {key, topic:q.topic ? text(q.topic, `${key}: topic`) : 'General', kind:q.kind || 'question', blocking:q.blocking === true ? 1 : 0,
-        body:questionBody(q), reply:q.reply ? text(q.reply, `${key}: reply`) : ''};
+      return {key, topic:q.topic ? text(q.topic, `${key}: topic`) : 'General', kind:q.kind === 'task' ? 'task' : 'question', blocking:q.blocking === true ? 1 : 0,
+        ...withFiles(questionBody(q)), reply:q.reply ? text(q.reply, `${key}: reply`) : ''};
     });
     const replies = list('replies').map(r => ({key:keyed(r), text:text(r.text, `${r.key}: text`)}));
     const closes = list('close').map(c => ({key:keyed(c), note:text(c.note, `${c.key}: note`), withdrawn:c.withdrawn === true}));
@@ -123,6 +143,7 @@ class Pool {
 
       for (const q of asks) {
         const item = find(q.key);
+        for (const f of q.files) this.run('INSERT OR IGNORE INTO files VALUES(?,?,?)', f.hash, f.type, f.bytes);
         const body = JSON.stringify(q.body);
         if (!item) {
           const {lastInsertRowid} = this.run('INSERT INTO items(project,source,key,topic,kind,blocking,body,state,created_at,changed_at) VALUES(?,?,?,?,?,?,?,?,?,?)',
@@ -209,13 +230,13 @@ class Pool {
     });
   }
 
-  // The page's whole view. Pictures are fetched one at a time through image().
+  // The page's whole view. Compared files are fetched one at a time through file().
   view() {
     const items = this.all("SELECT * FROM items WHERE state!='closed' ORDER BY id").map(row => {
       const body = JSON.parse(row.body);
       return {id:row.id, project:row.project, source:row.source, key:row.key, topic:row.topic, kind:row.kind, blocking:!!row.blocking, revision:row.revision,
         state:row.state, sent:!!row.sent_at, read:!!row.read_at, answer:row.answer ? JSON.parse(row.answer) : null, createdAt:row.created_at, changedAt:row.changed_at,
-        ...body, images:(body.images || []).map(({src, ...picture}) => picture), thread:this.thread(row.id)};
+        ...body, images:(body.images || []).map(({file, ...entry}) => ({...entry, src:`/file/${file}`})), thread:this.thread(row.id)};
     });
     return {items, sources:this.all('SELECT project,source,address!=\'\' AS wakes,confirmed_at AS confirmedAt,refresh_at AS refreshAt,wake_error AS wakeError FROM sources ORDER BY project,source')};
   }
@@ -226,11 +247,7 @@ class Pool {
       options:JSON.parse(row.body).options || [], answer:row.answer ? JSON.parse(row.answer) : null, outcome:row.outcome, closedAt:row.changed_at, thread:this.thread(row.id)}));
   }
 
-  image(id, index) {
-    const row = this.get('SELECT body FROM items WHERE id=?', id);
-    const match = /^data:(image\/\w+);base64,(.+)$/.exec(row ? JSON.parse(row.body).images?.[index]?.src ?? '' : '');
-    return match ? {type:match[1], bytes:Buffer.from(match[2], 'base64')} : null;
-  }
+  file(hash) { return this.get('SELECT type,bytes FROM files WHERE hash=?', hash); }
 
   // The owner's side. The revision is the one on their screen, so an answer can never land on
   // a question that was reworded or withdrawn while they were reading it.

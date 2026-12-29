@@ -1,7 +1,3 @@
-'use strict';
-const $ = selector => document.querySelector(selector);
-const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const rich = value => esc(value).replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)\]]/g, url => `<a href="${url}" target="_blank" rel="noreferrer">${url}</a>`);
 const store = {
   get(key) { try { return JSON.parse(localStorage.getItem('qior.' + key)); } catch { return null; } },
   set(key, value) { try { value == null ? localStorage.removeItem('qior.' + key) : localStorage.setItem('qior.' + key, JSON.stringify(value)); } catch {} }
@@ -21,6 +17,7 @@ function ago(ms) {
   if (minutes < 60 * 36) return `${Math.round(minutes / 60)} h ago`;
   return `${Math.round(minutes / 1440)} days ago`;
 }
+const letterOf = i => String.fromCharCode(97 + i);
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 async function api(path, body, options = {}) {
@@ -60,9 +57,9 @@ function threadHTML(item) {
     if (e.type === 'answered') return e.answer.type === 'clarify' ? ['You asked', e.answer.questionForAgent, e.at, 'you'] : ['You answered', answerText(e.answer), e.at, 'you'];
     if (e.type === 'todo') return ['You, making it a to-do', e.note, e.at, 'you'];
     if (e.type === 'reopened') return ['You', 'Reopened this.', e.at, 'you'];
-    if (e.type === 'changed') return ['Before it was reworded', e.before.question ? `${e.before.question}\n${e.before.options.map((o, i) => `(${'abcd'[i]}) ${o}`).join('\n')}` : e.before.task, e.at];
+    if (e.type === 'changed') return ['Before it was reworded', e.before.question ? `${e.before.question}\n${e.before.options.map((o, i) => `(${letterOf(i)}) ${o}`).join('\n')}` : e.before.task, e.at];
   }).filter(Boolean);
-  return lines.length ? `<ol class="thread" aria-label="Earlier on this question">${lines.map(([who, text, at, cls = '']) => `<li class="${cls}"><b>${who}, ${ago(at)}</b><span class="said">${rich(text)}</span></li>`).join('')}</ol>` : '';
+  return lines.length ? `<ol class="thread" aria-label="Earlier on this question">${lines.map(([who, text, at, cls = '']) => `<li class="${cls}"><b>${who}, ${ago(at)}</b><span class="said">${linkedText(text)}</span></li>`).join('')}</ol>` : '';
 }
 
 const metaHTML = item => `<div class="meta">${item.blocking ? '<strong>Blocking work</strong>' : ''}<span>Asked ${ago(item.createdAt)}</span>${item.revision > 1 ? `<span>Reworded ${ago(item.thread.findLast(e => e.type === 'changed')?.at ?? item.changedAt)}</span>` : ''}</div>`;
@@ -73,8 +70,6 @@ const MODES = {
   todo:['What do you need to do? (optional)', 'For example: ask the landlord first', 'Move to my to-do list']
 };
 
-const letter = (img, i) => (img.option || 'ab'[i]).toUpperCase() + (img.view ? ` · ${esc(img.view)}` : '');
-
 function cardHTML(item) {
   const saved = item.state === 'answered' ? item.answer : null;
   const d = draft(item.id);
@@ -82,9 +77,9 @@ function cardHTML(item) {
   const picked = !mode && saved?.type === 'option' ? saved.option : '';
   const [label, placeholder, save] = MODES[mode] || ['Optional note', 'Add context if it will change what the agent does'];
   return `<article class="question" tabindex="-1" data-id="${item.id}">${metaHTML(item)}
-    <h2>${esc(item.question)}</h2><p class="implications">${rich(item.implications)}</p>${threadHTML(item)}
-    ${item.images.length ? `<div class="pictures">${item.images.map((img, i) => `<figure><button class="image-button" data-act="zoom" aria-label="Enlarge picture ${letter(img, i)}"><img src="/image/${item.id}/${i}?r=${item.revision}" alt="${esc(img.alt)}"></button><figcaption>${letter(img, i)} · ${esc(img.alt)}</figcaption></figure>`).join('')}</div>` : ''}
-    <div class="options">${item.options.map((option, i) => `<button class="option" data-act="option" data-value="${'abcd'[i]}" aria-pressed="${picked === 'abcd'[i]}"><span class="letter">${'abcd'[i]}</span><span>${rich(option)}${i === 0 && item.recommended ? '<span class="recommend-tag">Recommended</span>' : ''}${i === 1 && item.considerB ? `<span class="consider-b">Consider (b) because ${esc(item.considerB)}</span>` : ''}</span></button>`).join('')}</div>
+    <h2>${esc(item.question)}</h2><p class="implications">${linkedText(item.implications)}</p>${threadHTML(item)}
+    ${item.images.length ? picturesHTML(item) : ''}
+    <div class="options">${item.options.map((option, i) => `<button class="option" data-act="option" data-value="${letterOf(i)}" aria-pressed="${picked === letterOf(i)}"><span class="letter">${letterOf(i)}</span><span>${linkedText(option)}${i === 0 && item.recommended ? '<span class="recommend-tag">Recommended</span>' : ''}${i === 1 && item.considerB ? `<span class="consider-b">Consider (b) because ${esc(item.considerB)}</span>` : ''}</span></button>`).join('')}</div>
     ${picked ? '' : `<div class="actions">${[['custom', 'Custom answer'], ['clarify', 'Ask first'], ['todo', 'Make it a to-do'], ['later', 'Decide later']].map(([type, text]) => `<button class="special" data-act="${type === 'later' ? 'later' : 'mode'}" data-value="${type}" ${type === 'later' ? '' : `aria-pressed="${mode === type}"`}>${text}</button>`).join('')}</div>`}
     ${picked || mode ? `<label class="note-label" for="note-${item.id}">${label}</label><textarea class="note" id="note-${item.id}" placeholder="${placeholder}"></textarea>
     <div class="saveline">${mode ? `<button class="primary" data-act="save">${save}</button><button class="quiet" data-act="cancel">Cancel</button>` : ''}${saved && !d ? '<span class="saved">Saved</span>' : ''}</div>` : ''}
@@ -128,8 +123,8 @@ function questionBlocks() {
     blocks.push(['clear', `<div class="empty"><h2>${cards.length ? 'That’s all of them' : 'Nothing needs you here'}</h2>${next ? `<button class="primary" data-act="project" data-value="${esc(next[0])}">Next: ${esc(next[0])} (${next[1]})</button>` : '<p>No project has an open question for you.</p>'}</div>`]);
   }
   blocks.push(...group('later', 'Decide later', items.filter(i => i.state === 'later').map(i => `<div class="row" data-id="${i.id}"><p class="q">${esc(i.question)}</p><div class="actions"><button data-act="reopen">Bring back</button></div></div>`)));
-  blocks.push(...group('sent', 'With the agent', items.filter(i => i.state === 'answered' && i.sent).map(i => `<div class="row" data-id="${i.id}"><p class="q">${esc(i.question || i.task)}</p><p class="said">${rich(answerText(i.answer))}</p><div class="meta">${i.read ? 'The agent has read this' : 'Not read yet'}</div><div class="actions"><button data-act="reopen">Change answer</button></div></div>`)));
-  if (cards.length) blocks.push(['keys', '<p class="keys">Keys: J and K move between questions. A to D choose an answer.</p>']);
+  blocks.push(...group('sent', 'With the agent', items.filter(i => i.state === 'answered' && i.sent).map(i => `<div class="row" data-id="${i.id}"><p class="q">${esc(i.question || i.task)}</p><p class="said">${linkedText(answerText(i.answer))}</p><div class="meta">${i.read ? 'The agent has read this' : 'Not read yet'}</div><div class="actions"><button data-act="reopen">Change answer</button></div></div>`)));
+  if (cards.length) blocks.push(['keys', '<p class="keys">Keys: J and K move between questions. Letters choose an answer.</p>']);
   return blocks;
 }
 
@@ -142,7 +137,7 @@ function todoBlocks() {
     for (const item of items.sort((a, b) => b.blocking - a.blocking || a.id - b.id)) {
       const done = item.state === 'answered';
       blocks.push([`card:${item.id}`, `<article class="question" tabindex="-1" data-id="${item.id}">${metaHTML(item)}<h2>${esc(item.task || item.question)}</h2>
-        ${item.detail || item.implications ? `<p class="implications">${rich(item.detail || item.implications)}</p>` : ''}${threadHTML(item)}
+        ${item.detail || item.implications ? `<p class="implications">${linkedText(item.detail || item.implications)}</p>` : ''}${threadHTML(item)}
         ${done ? `<p class="saved">${esc(answerText(item.answer))}</p><div class="actions"><button data-act="reopen">Not done yet</button></div>`
           : `<label class="note-label" for="note-${item.id}">${item.task ? 'Anything the agent should know (optional)' : 'What did you find out or decide?'}</label><textarea class="note" id="note-${item.id}"></textarea><div class="saveline"><button class="primary" data-act="done">Done</button>${item.task ? '' : '<button class="quiet" data-act="reopen">Answer it as a question</button>'}</div>`}</article>`]);
     }
@@ -153,7 +148,7 @@ function todoBlocks() {
 function historyBlocks() {
   const rows = history.filter(i => i.project === project);
   return [['hhead', `<section class="head"><h1>${esc(project)}</h1></section>`], ...(rows.length ? rows.map(i => [`h:${i.id}`, `<details class="row" data-group="h${i.id}" data-id="${i.id}" ${opened.has(`h${i.id}`) ? 'open' : ''}><summary><span class="q">${esc(i.text)}</span></summary>
-    <p class="outcome"><b>${i.answer ? 'Settled' : 'Withdrawn by the agent'}, ${ago(i.closedAt)}:</b> ${rich(i.outcome)}</p>${threadHTML(i)}
+    <p class="outcome"><b>${i.answer ? 'Settled' : 'Withdrawn by the agent'}, ${ago(i.closedAt)}:</b> ${linkedText(i.outcome)}</p>${threadHTML(i)}
     <div class="actions"><button data-act="reopen">Reopen</button></div></details>`]) : [['empty', '<div class="empty"><h2>No history yet</h2></div>']])];
 }
 
@@ -183,10 +178,11 @@ function render() {
 
 // Replace only blocks that changed, so typing, focus and scroll stay put while agents edit the list.
 function patch(blocks) {
-  const view = $('#view');
-  const old = new Map([...view.children].map(node => [node.dataset.block, node]));
+  const main = $('#view');
+  const old = new Map([...main.children].map(node => [node.dataset.block, node]));
   const active = document.activeElement, focus = active?.id && {id:active.id, start:active.selectionStart, end:active.selectionEnd};
-  let cursor = view.firstElementChild;
+  let cursor = main.firstElementChild;
+  const fitLater = [];
   for (const [key, html] of blocks) {
     let node = old.get(key);
     old.delete(key);
@@ -202,17 +198,34 @@ function patch(blocks) {
         const saved = item.state === 'answered' ? item.answer : null;
         note.value = draft(item.id)?.text ?? (saved?.type === 'option' ? saved.note : saved?.type === 'custom' ? saved.decision : saved?.questionForAgent) ?? '';
       }
-      if (node) { if (cursor === node) cursor = fresh; node.replaceWith(fresh); }
-      node = fresh;
+      if (node && keepPictures(node, fresh)) node.source = html;
+      else {
+        if (node) { if (cursor === node) cursor = fresh; node.replaceWith(fresh); }
+        node = fresh;
+        fitLater.push(fresh);
+      }
     }
     if (node === cursor) cursor = cursor.nextElementSibling;
-    else view.insertBefore(node, cursor);
+    else main.insertBefore(node, cursor);
   }
   for (const node of old.values()) node.remove();
+  fitLater.forEach(fitFrames);
   if (focus && document.activeElement?.id !== focus.id) {
     const target = document.getElementById(focus.id);
     if (target) { target.focus({preventScroll:true}); target.setSelectionRange?.(focus.start, focus.end); }
   }
+}
+
+// Compared pages would reload and lose their place, so an unchanged comparison stays where it is.
+function keepPictures(node, fresh) {
+  const before = node.querySelector(':scope > .pictures'), after = fresh.querySelector(':scope > .pictures');
+  const files = pictures => [...pictures.querySelectorAll('img, iframe')].map(el => el.getAttribute('src') + el.alt + el.title).join();
+  if (!before || !after || files(before) !== files(after)) return false;
+  for (const child of [...node.childNodes]) if (child !== before) child.remove();
+  const children = [...fresh.childNodes], at = children.indexOf(after);
+  before.before(...children.slice(0, at));
+  before.after(...children.slice(at + 1));
+  return true;
 }
 
 async function respond(item, type, extra = {}, options) {
@@ -263,10 +276,13 @@ document.addEventListener('click', async event => {
   const button = event.target.closest('button');
   if (!button) return;
   if (button.dataset.tab) { tab = button.dataset.tab; render(); scrollTo(0, 0); return load(); }
+  if (button.dataset.zoom !== undefined) {
+    const card = button.closest('[data-id]'), item = data.items.find(i => i.id === Number(card.dataset.id));
+    return openViewer(item, Number(button.dataset.zoom), {el:button, id:card.dataset.id, index:button.dataset.zoom}, item.answer?.type === 'option' && !draft(item.id)?.mode ? item.answer.option : '',
+      tab === 'questions' ? letter => card.querySelector(`[data-act="option"][data-value="${letter}"]`)?.click() : null);
+  }
   const {act:name, value} = button.dataset;
   if (!name) return;
-  if (name === 'zoom') { const img = button.querySelector('img'); $('#zoom img').src = img.src; $('#zoom img').alt = img.alt; return $('#zoom').showModal(); }
-  if (name === 'unzoom') return $('#zoom').close();
   if (name === 'project') { project = value; store.set('project', project); render(); return scrollTo(0, 0); }
   const id = Number(button.closest('[data-id]')?.dataset.id);
   const item = data.items.find(i => i.id === id) || history.find(i => i.id === id);
@@ -302,14 +318,14 @@ document.addEventListener('toggle', event => {
 }, true);
 
 document.addEventListener('keydown', event => {
-  if (tab !== 'questions' || event.ctrlKey || event.metaKey || event.altKey || event.target.matches('textarea') || $('#zoom').open) return;
+  if (tab !== 'questions' || event.ctrlKey || event.metaKey || event.altKey || event.target.matches('textarea') || $('#viewer').open) return;
   const cards = [...document.querySelectorAll('#view .question')], at = cards.indexOf(document.activeElement?.closest('.question'));
   const key = event.key.toLowerCase();
   if (key === 'j' || key === 'k') {
     const next = cards[Math.max(0, Math.min(cards.length - 1, at < 0 ? 0 : at + (key === 'j' ? 1 : -1)))];
     next?.focus({preventScroll:true});
     next?.scrollIntoView({block:'start'});
-  } else if (at >= 0 && 'abcd'.includes(key)) cards[at].querySelector(`[data-act="option"][data-value="${key}"]`)?.click();
+  } else if (at >= 0 && /^[a-i]$/.test(key)) cards[at].querySelector(`[data-act="option"][data-value="${key}"]`)?.click();
 });
 
 load();

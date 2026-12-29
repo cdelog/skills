@@ -55,8 +55,11 @@ One packet carries every kind of change. All lists are optional.
 - `blocking` means work is stopped until this is answered.
 - `complete: true` says `questions` is everything you still need answered. Your
   other unanswered questions are withdrawn. Leave it out to add or change a few.
-- Questions also take `kind`, `images` and `considerB`, as in
-  [the packet format](packet-format.md).
+- To compare photos, mockups or live pages, give each option a `file`:
+  `{"text": "Calm", "file": "calm.html"}`. Up to 12 options. Paths resolve
+  relative to the packet, and the pool keeps its own copy, so you can delete
+  yours. Check `warnings` in the result. See [the packet format](packet-format.md).
+- Questions also take `considerB`.
 
 Write the packet to a file, so quotes and line breaks survive the shell. The
 result lists what changed. Exit code 2 means some items are under `refused`,

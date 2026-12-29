@@ -3,12 +3,20 @@ import {readFile} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {browserLogic} from './render.mjs';
 
 const CLI = fileURLToPath(new URL('./pool.mjs', import.meta.url));
-const FILES = {'/':['pool.html','text/html'], '/style.css':['style.css','text/css'], '/pool.css':['pool.css','text/css'], '/pool.js':['pool.js','text/javascript']};
+const asset = name => readFile(new URL(`../assets/${name}`, import.meta.url), 'utf8');
+const FILES = {'/style.css':['style.css','text/css'], '/pool.css':['pool.css','text/css'], '/shared.js':['shared.js','text/javascript'], '/pool.js':['pool.js','text/javascript']};
 const HEADERS = {
-  'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+  'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
   'X-Content-Type-Options':'nosniff', 'Referrer-Policy':'no-referrer', 'Cache-Control':'no-store'
+};
+
+// Agents' pages run their own scripts, but with no origin and no network. Pictures run nothing.
+const FILE_POLICY = {
+  page:"sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data:; frame-ancestors 'self'",
+  picture:"sandbox; default-src 'none'; style-src 'unsafe-inline'"
 };
 
 export async function readConfig(home) {
@@ -59,12 +67,19 @@ export async function startServer({pool, home, port = 4747, allowHosts = [], qui
     const url = new URL(req.url, 'http://pool');
     if (req.method === 'GET') {
       const file = Object.hasOwn(FILES, url.pathname) && FILES[url.pathname];
-      if (file) return send(200, await readFile(new URL(`../assets/${file[0]}`, import.meta.url)), file[1]);
+      if (url.pathname === '/') return send(200, (await asset('pool.html')).replace('%%VIEWER%%', await asset('viewer.html')), 'text/html');
+      if (url.pathname === '/logic.js') return send(200, await browserLogic(), 'text/javascript');
+      if (file) return send(200, await asset(file[0]), file[1]);
       if (url.pathname === '/api/state') return send(200, {...pool.view(), canWake:!!command, quietMs});
       if (url.pathname === '/api/history') return send(200, pool.history());
-      const picture = /^\/image\/(\d+)\/(\d{1,2})$/.exec(url.pathname);
-      const image = picture && pool.image(Number(picture[1]), Number(picture[2]));
-      if (image) { res.writeHead(200, {...HEADERS, 'Content-Type':image.type}); return res.end(image.bytes); }
+      const hash = /^\/file\/([0-9a-f]{64})$/.exec(url.pathname)?.[1];
+      const media = hash && pool.file(hash);
+      if (media) {
+        const page = media.type === 'text/html';
+        res.writeHead(200, {...HEADERS, 'Content-Type':page ? 'text/html; charset=utf-8' : media.type, 'Content-Security-Policy':page ? FILE_POLICY.page : FILE_POLICY.picture, 'Cache-Control':'private, max-age=31536000, immutable'});
+        return res.end(media.bytes);
+      }
+      if (url.pathname === '/favicon.ico') { res.writeHead(204, HEADERS); return res.end(); }
       return send(404, {error:'Not found.'});
     }
     if (req.method !== 'POST') return send(405, {error:'Use GET or POST.'});

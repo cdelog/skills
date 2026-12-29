@@ -2,7 +2,7 @@
 import {readFile} from 'node:fs/promises';
 import {resolve, dirname} from 'node:path';
 import {parseArgs} from 'node:util';
-import {embedImages} from './render.mjs';
+import {embedFiles} from './render.mjs';
 import {openPool, poolHome} from './pool-store.mjs';
 
 const help = `QIOR pool, one live list of the questions your agents have for you.
@@ -37,10 +37,10 @@ try {
       if (file === '-') { process.stdin.setEncoding('utf8'); for await (const chunk of process.stdin) raw += chunk; }
       else raw = await readFile(resolve(file), 'utf8');
       const packet = JSON.parse(raw.replace(/^\uFEFF/, ''));
-      if (Array.isArray(packet?.questions)) await embedImages(packet.questions, file === '-' ? process.cwd() : dirname(resolve(file)));
+      const warnings = await embedFiles(Array.isArray(packet?.questions) ? packet.questions : [], file === '-' ? process.cwd() : dirname(resolve(file)));
       pool = await openPool();
       const result = pool.update(packet);
-      print(result);
+      print({...result, ...(warnings.length ? {warnings} : {})});
       if (result.refused.length) { console.error(`QIOR pool: ${result.refused.length} refused. See "refused" for why. The rest was saved.`); process.exitCode = 2; }
     } else {
       pool = await openPool();

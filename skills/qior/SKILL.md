@@ -4,10 +4,12 @@ description: >
   QIOR, pronounced choir: Question, Implications, Options, Recommendation.
   Prepare decisions the user needs to make, generate portable HTML question
   sheets from JSON with the bundled Node renderer, and act on pasted answers.
-  Use when the user asks for QIOR, a decision sheet, a stack of questions,
-  a side by side picture comparison, or the question pool. Also use when
-  several decisions need the user's judgment, or when a notice says answers
-  are waiting in the QIOR pool. Keep routine decisions within the agent's remit.
+  Compare 2 to 12 photos, screenshots, mockups or live HTML pages side by side
+  with one command. Use when the user asks for QIOR, a decision sheet, a stack
+  of questions, or the question pool, and whenever they need to see, compare or
+  pick between images, designs or HTML files. Also use when several decisions
+  need the user's judgment, or when a notice says answers are waiting in the
+  QIOR pool. Keep routine decisions within the agent's remit.
 license: MIT
 ---
 # QIOR
@@ -24,7 +26,8 @@ HTML, layout, and interaction code.
   influences and how.
 - When a question names a pull request, issue or page, include its full
   HTTPS URL in the implications so the sheet links to it.
-- Options: two to four short, distinct answers. Put A first. When you have a
+- Options: two to four short, distinct answers, or up to twelve when the
+  user is comparing files. Put A first. When you have a
   recommendation, put it in A and set `recommended` to `true`.
 - When exactly two options need the user's judgment and you have no firm
   recommendation, leave `recommended` false or absent. An optional
@@ -36,6 +39,42 @@ language direct. Do not add extra explanation blocks to fill space.
 Keep question IDs stable across the conversation. Put blocking questions
 first. Increment the sheet's revision when you change the questions,
 options, or pictures.
+
+## Show the files when the choice is visual
+
+When the options are things the user can look at, put the real files in front
+of them. Don't describe a layout, a photo or a design in words when you have
+the file. This works for 2 to 12 options, each a picture or a live HTML page.
+You can mix the two.
+
+For one comparison, name the files. No JSON is needed:
+
+```sh
+node "<skill-root>/scripts/qior.mjs" compare calm.html night.html --out compare.html
+node "<skill-root>/scripts/qior.mjs" compare "Beach=1.jpg" "Forest=2.jpg" "City=3.jpg" --ask "Which photo should lead the page?" --out photos.html
+```
+
+In a question packet or the pool, give each option its file:
+
+```json
+"options": [
+  {"text": "Calm, light background", "file": "calm.html"},
+  {"text": "Night, dark background", "file": "night.html"}
+]
+```
+
+To compare each option at several sizes or on several screens, use `files`:
+`{"text": "Calm", "files": {"Desktop 1280": "calm.html", "Phone 390": "calm.html"}}`.
+A page is laid out at the width in the view's name, so one file can serve both.
+
+- Send pages as they are. Local styles, scripts, pictures and fonts are folded
+  in, and the page stays live, so buttons and scrolling work.
+- Nothing loads from the internet. The command lists anything a page will miss
+  under `warnings`. Save those files next to the page and run it again.
+- Use pictures at full resolution, since the user can view actual pixels.
+  Resize camera photos to about 2000 pixels wide, to keep the file quick to open.
+- The user can view one at a time, flip in place, see all of them side by
+  side, and choose from there. You don't need to build a comparison page.
 
 ## Choose where the questions go
 
@@ -74,10 +113,11 @@ Use that path to attach or link the HTML file in the current conversation.
 For ordinary question sheets, supply content through JSON and leave the
 bundled template, CSS, and JavaScript alone.
 
-For picture comparisons, set `kind` to `comparison` and supply two PNG,
-JPEG, or WebP paths with descriptions. The renderer embeds the pictures.
-Paths resolve relative to the packet JSON, so the generated HTML travels
-as a single file. Use clear pictures that show the actual choice.
+Paths to compared files resolve relative to the packet JSON. Everything is
+embedded, so the generated HTML travels as a single file. The packet format
+covers descriptions, widths and the longer `images` form.
+
+Check the validation rules with `node --test "<skill-root>/scripts/logic.test.mjs"`.
 
 If generation is unavailable, say why and give the same questions directly
 in the conversation. If the user already has the reusable viewer, they can

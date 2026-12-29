@@ -1,13 +1,13 @@
 import {test, expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import {openPool} from '../skills/qior/scripts/pool-store.mjs';
-import {embedImages} from '../skills/qior/scripts/render.mjs';
+import {embedFiles} from '../skills/qior/scripts/render.mjs';
 import {startServer} from '../skills/qior/scripts/pool-server.mjs';
 
 let pool, site;
 const errors = [];
 const habit = JSON.parse(await readFile(new URL('../skills/qior/examples/pool.json', import.meta.url), 'utf8'));
-await embedImages(habit.questions, 'skills/qior/examples');
+await embedFiles(habit.questions, 'skills/qior/examples');
 const garden = {project:'Garden planner', questions:[{key:'units', question:'Which units should bed sizes use?', implications:'It sets every size field.', options:['Feet','Meters'], recommended:true}], complete:true};
 const shot = (page, name) => process.env.QIOR_SHOTS ? page.screenshot({path:`output/shots/${name}.png`, fullPage:true}) : null;
 const card = (page, text) => page.locator('.question', {hasText:text});
