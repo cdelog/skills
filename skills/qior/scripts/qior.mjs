@@ -13,7 +13,8 @@ const help = `QIOR, portable decision sheets. Requires Node.js 22 or later.
 Paths to pictures resolve relative to packet.json.
 Output paths resolve relative to the current directory.
 Success writes a JSON result to stdout. Errors go to stderr with exit code 1.
-No server, network access, npm install, or API key is required.`;
+No server, network access, npm install, or API key is required.
+For one live list across projects, see pool.mjs --help.`;
 
 try {
   const {values, positionals} = parseArgs({allowPositionals:true, options:{out:{type:'string'},help:{type:'boolean',short:'h'}}});

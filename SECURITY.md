@@ -31,3 +31,13 @@ Report security issues through GitHub's private vulnerability reporting when
 available. Do not include credentials or private question content in a public
 issue. If a credential is ever committed, revoke it before addressing the
 repository copy or history.
+
+## The question pool
+
+The pool stores questions, answers, and pictures unencrypted in `~/.qior` on
+the computer that runs it. The page has no login. It listens only on the
+loopback address, refuses unknown host names, and accepts changes only from
+its own origin. Any program running as you can still read or change the pool.
+Allowing another host name lets everyone who can reach that name answer as you.
+The optional wake command runs without a shell, and only the owner's
+`config.json` can set it.

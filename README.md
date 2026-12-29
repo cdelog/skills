@@ -27,6 +27,9 @@ after selection. Clicking a selected option again clears the selection.
 
 Choose either format:
 
+Choose the [pool](#the-pool-every-projects-questions-in-one-place) instead when
+several agents or projects need you.
+
 | Format | What it provides | Requirements |
 | --- | --- | --- |
 | [QIOR skill](skills/qior/SKILL.md) | Instructions, Node renderer, HTML template, and examples | Node.js 22 or later to generate files; a browser to answer |
@@ -34,7 +37,7 @@ Choose either format:
 
 The skill is a complete folder. The agent supplies JSON and runs the renderer.
 It does not need to write HTML for each sheet. The output embeds its pictures,
-CSS, and scripts. It works locally with no QIOR server, account, API key, or
+CSS, and scripts. A sheet works locally with no QIOR server, account, API key, or
 network requests. Copying or downloading answers is the return step.
 
 ## How it works
@@ -57,6 +60,41 @@ Unanswered and deferred questions remain open.
 ![The compact plain-text reply containing question IDs, option letters, and comments, with a Copy answers button.](docs/screenshots/copy-decisions.png)
 
 These screenshots use the synthetic example packet included with the skill.
+
+## The pool: every project's questions in one place
+
+A sheet is a snapshot. It goes stale once the agent moves on, and each project
+makes its own. The pool is one live list that all your agents keep current, on
+a page where you answer them project by project.
+
+![The pool page with two projects, questions grouped by topic, and one marked as blocking work.](docs/screenshots/pool.png)
+
+```sh
+node skills/qior/scripts/pool.mjs serve
+```
+
+Open the address it prints. Then tell an agent that has the skill to put its
+questions in the QIOR pool.
+
+- **Grouped to spare you context switches.** You see one project at a time,
+  grouped by topic, with blocking questions first.
+- **Always current.** Agents reword, answer or withdraw their own questions.
+  If one changes while you are reading it, your answer is not applied to the
+  new wording. The page shows when each agent last confirmed its list.
+- **Follow-ups stay attached.** Choose "Ask first" and the agent's reply comes
+  back on the same question, above the options, with everything said before.
+- **To-dos are separate.** A question you can't settle from your chair moves
+  to your to-do list, and the agent hears back when you mark it done.
+- **Nothing disappears.** Settled and withdrawn questions stay in History with
+  the reason, and you can reopen them.
+- **No opinion on what gets asked.** Your workflow decides that. The pool only
+  carries the questions and answers.
+
+Answers wait in the pool until the agent looks. To wake it as soon as you
+send, add [a wake command](skills/qior/references/pool.md#wake-agents). The
+pool needs Node.js 22.13 or later and nothing else. It is a SQLite file in
+`~/.qior`, and the page is reachable only from your computer unless you
+allow another address. It does not sync between computers.
 
 ## Install the skill
 
@@ -178,10 +216,10 @@ out of contributions. See [SECURITY.md](SECURITY.md).
 ```text
 skills/qior/
   SKILL.md                 Agent instructions
-  scripts/                 Node CLI, renderer, and response logic
+  scripts/                 Node CLIs, renderer, response logic, and the pool
   assets/                  Fixed HTML, CSS, and browser JavaScript
   examples/                Synthetic questions and pictures
-  references/              Input guide and JSON schema
+  references/              Input guide, JSON schema, and pool guide
   LICENSE                  License retained when the folder is copied
 steering/qior.md           Text-only instructions
 docs/demo/                 Demo packet and pictures for the published page

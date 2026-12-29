@@ -5,8 +5,9 @@ description: >
   Prepare decisions the user needs to make, generate portable HTML question
   sheets from JSON with the bundled Node renderer, and act on pasted answers.
   Use when the user asks for QIOR, a decision sheet, a stack of questions,
-  or a side by side picture comparison. Also use when several decisions need
-  the user's judgment. Keep routine decisions within the agent's remit.
+  a side by side picture comparison, or the question pool. Also use when
+  several decisions need the user's judgment, or when a notice says answers
+  are waiting in the QIOR pool. Keep routine decisions within the agent's remit.
 license: MIT
 ---
 # QIOR
@@ -33,6 +34,21 @@ language direct. Do not add extra explanation blocks to fill space.
 Keep question IDs stable across the conversation. Put blocking questions
 first. Increment the sheet's revision when you change the questions,
 options, or pictures.
+
+## Choose where the questions go
+
+- **The pool**, when the user has one: `~/.qior/pool.db` exists, or they ask
+  for it. It is one live list across all their projects. You keep your part
+  of it true, and their answers come back to you. Read
+  [the pool guide](references/pool.md) and follow it.
+- **A sheet** otherwise, or when they ask for a file. It is a snapshot that
+  travels anywhere.
+- **Text in the conversation** for one or two quick questions while the user
+  is there.
+
+The pool changes where questions wait, not how many you ask. The workflow you
+are in, and the trust already built with the user, still decide what is worth
+asking. Never add questions because the pool is there.
 
 ## Generate the sheet
 

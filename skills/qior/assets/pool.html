@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QIOR · Pool</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/pool.css"></head>
+<body><main>
+<header><div class="wordmark">QIOR<span> / </span><small>Pool</small></div>
+<nav class="tabs" aria-label="Views"><button data-tab="questions">Questions <b></b></button><button data-tab="todo">To do <b></b></button><button data-tab="history">History</button></nav></header>
+<nav id="projects" aria-label="Projects"></nav>
+<p id="offline" role="alert" hidden>The pool isn’t answering. Your typing is kept in this browser. Start it again with pool.mjs serve.</p>
+<div id="view"></div>
+<noscript><p>This page needs JavaScript.</p></noscript>
+</main>
+<div id="sendbar" hidden><span></span><button class="primary" data-act="send">Send to the agent</button></div>
+<p id="status" role="status" aria-live="polite"></p>
+<dialog id="zoom"><button data-act="unzoom">Close image</button><img alt=""></dialog>
+<script src="/pool.js"></script></body></html>

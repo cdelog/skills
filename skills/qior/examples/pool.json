@@ -1,0 +1,43 @@
+{
+  "project": "Habit tracker",
+  "source": "lead",
+  "complete": true,
+  "questions": [
+    {
+      "key": "streak-rule",
+      "topic": "Streaks",
+      "blocking": true,
+      "question": "Should one missed day reset a streak?",
+      "implications": "This sets how the counter works everywhere. The reminder text depends on it too.",
+      "options": ["Allow one missed day a week.", "Reset on any missed day.", "Let each person choose."],
+      "recommended": true
+    },
+    {
+      "key": "streak-name",
+      "topic": "Streaks",
+      "question": "What should the app call a run of days in a row?",
+      "implications": "The word shows on the home screen and in reminders.",
+      "options": ["Streak", "Run"]
+    },
+    {
+      "key": "home-layout",
+      "topic": "Home screen",
+      "kind": "comparison",
+      "question": "Which card design is easier for you to scan?",
+      "implications": "Your choice sets the direction for every card on the home screen.",
+      "options": ["Quiet layout with a clear list.", "Dense layout with a stronger header."],
+      "images": [
+        {"path": "design-a.png", "alt": "Quiet layout, light background"},
+        {"path": "design-b.png", "alt": "Dense layout, dark background"}
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "key": "store-account",
+      "topic": "Launch",
+      "task": "Create the app store developer account.",
+      "detail": "Only the account owner can do this. It takes about 10 minutes at https://example.com/developer."
+    }
+  ]
+}
