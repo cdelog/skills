@@ -83,8 +83,17 @@ export async function openPool(home = poolHome()) {
   if (path !== ':memory:') mkdirSync(dirname(path), {recursive:true, mode:0o700});
   const db = new DatabaseSync(path);
   db.exec('PRAGMA busy_timeout=10000; PRAGMA foreign_keys=ON;');
-  if (path !== ':memory:') db.exec('PRAGMA journal_mode=WAL;');
-  db.exec(SCHEMA);
+  // SQLite ignores the busy timeout while a new file switches to WAL, so agents that arrive together take turns here.
+  for (let tries = 0; ; tries++) {
+    try {
+      if (path !== ':memory:') db.exec('PRAGMA journal_mode=WAL;');
+      db.exec(SCHEMA);
+      break;
+    } catch (error) {
+      if (tries >= 100 || !/locked|busy/i.test(error.message)) { db.close(); throw error; }
+      await new Promise(done => setTimeout(done, 20 + Math.random() * 60));
+    }
+  }
   return new Pool(db);
 }
 

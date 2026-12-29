@@ -1,3 +1,4 @@
+import {DatabaseSync} from 'node:sqlite';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {request} from 'node:http';
@@ -150,4 +151,12 @@ test('a copied skill runs the pool, and parallel agents do not lose writes', asy
     await assert.rejects(run(['wait', '--project', 'Demo', '--minutes', '0.001']), e => e.code === 3);
     await assert.rejects(run(['inbox']), e => e.code === 1 && /--project/.test(e.stderr));
   } finally { await rm(home, {recursive:true, force:true, maxRetries:5, retryDelay:100}); }
+});
+
+test('opening waits its turn while another agent is creating the pool', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'qior-pool-lock-'));
+  const other = new DatabaseSync(join(home, 'pool.db'));
+  other.exec('CREATE TABLE early(a); BEGIN IMMEDIATE; INSERT INTO early VALUES(1)');
+  setTimeout(() => { other.exec('COMMIT'); other.close(); }, 200);
+  (await openPool(home)).close();
 });
