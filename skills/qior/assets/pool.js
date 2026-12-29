@@ -73,6 +73,8 @@ const MODES = {
   todo:['What do you need to do? (optional)', 'For example: ask the landlord first', 'Move to my to-do list']
 };
 
+const letter = (img, i) => (img.option || 'ab'[i]).toUpperCase() + (img.view ? ` · ${esc(img.view)}` : '');
+
 function cardHTML(item) {
   const saved = item.state === 'answered' ? item.answer : null;
   const d = draft(item.id);
@@ -81,7 +83,7 @@ function cardHTML(item) {
   const [label, placeholder, save] = MODES[mode] || ['Optional note', 'Add context if it will change what the agent does'];
   return `<article class="question" tabindex="-1" data-id="${item.id}">${metaHTML(item)}
     <h2>${esc(item.question)}</h2><p class="implications">${rich(item.implications)}</p>${threadHTML(item)}
-    ${item.images.length ? `<div class="pictures">${item.images.map((img, i) => `<figure><button class="image-button" data-act="zoom" aria-label="Enlarge picture ${'AB'[i]}"><img src="/image/${item.id}/${i}?r=${item.revision}" alt="${esc(img.alt)}"></button><figcaption>${'AB'[i]} · ${esc(img.alt)}</figcaption></figure>`).join('')}</div>` : ''}
+    ${item.images.length ? `<div class="pictures">${item.images.map((img, i) => `<figure><button class="image-button" data-act="zoom" aria-label="Enlarge picture ${letter(img, i)}"><img src="/image/${item.id}/${i}?r=${item.revision}" alt="${esc(img.alt)}"></button><figcaption>${letter(img, i)} · ${esc(img.alt)}</figcaption></figure>`).join('')}</div>` : ''}
     <div class="options">${item.options.map((option, i) => `<button class="option" data-act="option" data-value="${'abcd'[i]}" aria-pressed="${picked === 'abcd'[i]}"><span class="letter">${'abcd'[i]}</span><span>${rich(option)}${i === 0 && item.recommended ? '<span class="recommend-tag">Recommended</span>' : ''}${i === 1 && item.considerB ? `<span class="consider-b">Consider (b) because ${esc(item.considerB)}</span>` : ''}</span></button>`).join('')}</div>
     ${picked ? '' : `<div class="actions">${[['custom', 'Custom answer'], ['clarify', 'Ask first'], ['todo', 'Make it a to-do'], ['later', 'Decide later']].map(([type, text]) => `<button class="special" data-act="${type === 'later' ? 'later' : 'mode'}" data-value="${type}" ${type === 'later' ? '' : `aria-pressed="${mode === type}"`}>${text}</button>`).join('')}</div>`}
     ${picked || mode ? `<label class="note-label" for="note-${item.id}">${label}</label><textarea class="note" id="note-${item.id}" placeholder="${placeholder}"></textarea>

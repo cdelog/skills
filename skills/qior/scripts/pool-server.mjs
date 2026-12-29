@@ -62,7 +62,7 @@ export async function startServer({pool, home, port = 4747, allowHosts = [], qui
       if (file) return send(200, await readFile(new URL(`../assets/${file[0]}`, import.meta.url)), file[1]);
       if (url.pathname === '/api/state') return send(200, {...pool.view(), canWake:!!command, quietMs});
       if (url.pathname === '/api/history') return send(200, pool.history());
-      const picture = /^\/image\/(\d+)\/([01])$/.exec(url.pathname);
+      const picture = /^\/image\/(\d+)\/(\d{1,2})$/.exec(url.pathname);
       const image = picture && pool.image(Number(picture[1]), Number(picture[2]));
       if (image) { res.writeHead(200, {...HEADERS, 'Content-Type':image.type}); return res.end(image.bytes); }
       return send(404, {error:'Not found.'});

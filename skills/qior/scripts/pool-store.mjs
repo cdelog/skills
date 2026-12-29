@@ -215,7 +215,7 @@ class Pool {
       const body = JSON.parse(row.body);
       return {id:row.id, project:row.project, source:row.source, key:row.key, topic:row.topic, kind:row.kind, blocking:!!row.blocking, revision:row.revision,
         state:row.state, sent:!!row.sent_at, read:!!row.read_at, answer:row.answer ? JSON.parse(row.answer) : null, createdAt:row.created_at, changedAt:row.changed_at,
-        ...body, images:(body.images || []).map(({alt}) => ({alt})), thread:this.thread(row.id)};
+        ...body, images:(body.images || []).map(({src, ...picture}) => picture), thread:this.thread(row.id)};
     });
     return {items, sources:this.all('SELECT project,source,address!=\'\' AS wakes,confirmed_at AS confirmedAt,refresh_at AS refreshAt,wake_error AS wakeError FROM sources ORDER BY project,source')};
   }
