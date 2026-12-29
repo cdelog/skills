@@ -2,3 +2,4 @@
 .implications{font-size:14px;line-height:1.5;margin:10px 0 16px;color:var(--dim)}.consider-b{display:block;margin-top:6px;font-size:12px;line-height:1.5;color:var(--dim)}dialog{position:absolute;inset:auto 0 auto 0;margin:0 auto;max-height:none}
 header,.intro,#loader,.status-row,#status{margin-inline:12px}
 #questions{margin-inline:1px}
+.question a{color:var(--green);text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
