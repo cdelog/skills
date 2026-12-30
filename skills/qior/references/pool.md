@@ -53,13 +53,34 @@ One packet carries every kind of change. All lists are optional.
 - `topic` groups questions that need the same context in the user's head. Use
   a few broad topics, not one for each question.
 - `blocking` means work is stopped until this is answered.
-- `complete: true` says `questions` is everything you still need answered. Your
+- `complete: true` says `questions` and `edits` are everything you still need answered. Your
   other unanswered questions are withdrawn. Leave it out to add or change a few.
 - To compare photos, mockups or live pages, give each option a `file`:
   `{"text": "Calm", "file": "calm.html"}`. Up to 12 options. Paths resolve
   relative to the packet, and the pool keeps its own copy, so you can delete
   yours. Check `warnings` in the result. See [the packet format](packet-format.md).
 - Questions also take `considerB`.
+- `close` takes `keys`, a list, when one note fits several items.
+
+### Text the user has to approve
+
+When the user approves wording, send each line under `edits`. Each becomes a
+small card with Approve, Keep old, Edit and Ask, so fifty go quickly. Never put
+a table of old and new text in a page or a picture.
+
+```json
+"edits": [
+  {"key": "load-failed", "topic": "Words: loading", "where": "When a build fails to load", "old": "Error: {code}", "new": "Could not load the build."},
+  {"key": "palette-hint", "topic": "Words: loading", "where": "Under the palette title", "old": "Select a palette, then download", "new": ""}
+]
+```
+
+- `old` and `new` are the exact text on screen, never a description of a
+  change. Use `""` when there is no text. One piece of text per edit.
+- `where` says when the user sees it, in their words. `why` is optional, for a
+  reason they need in order to judge it.
+- Answers come back one per line. Option `a` approves the new text, `b` keeps
+  the old, and `custom` holds the exact text to use instead.
 
 Write the packet to a file, so quotes and line breaks survive the shell. The
 result lists what changed. Exit code 2 means some items are under `refused`,

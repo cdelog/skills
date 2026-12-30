@@ -27,9 +27,10 @@ test('answer one project, follow up, send, and move to the next', async ({page})
   await expect(card(page, 'easier for you to scan').locator('img').first()).toHaveJSProperty('naturalWidth', 560);
   await shot(page, '1-open');
   const streak = card(page, 'missed day reset');
+  await streak.getByLabel(/^Note, if it needs one/).fill('Only for daily habits.');
   await streak.getByRole('button', {name:/Allow one/}).click();
-  await streak.getByLabel('Optional note').fill('Only for daily habits.');
-  await expect(streak.getByText('Saved', {exact:true})).toBeVisible();
+  await expect(streak).toHaveCount(0);
+  await expect(page.getByText('Answered, not sent yet (1)')).toBeVisible();
   expect(pool.view().items[0].answer).toMatchObject({option:'a', note:'Only for daily habits.'});
   await card(page, 'run of days').getByRole('button', {name:'Ask first'}).click();
   await page.keyboard.type('What do other apps say?');
@@ -86,5 +87,51 @@ test('keyboard answers, and text from agents stays text', async ({page}) => {
   await expect(page.getByText('Is <img src=x onerror=alert(1)> text?')).toBeVisible();
   await page.keyboard.press('j');
   await page.keyboard.press('b');
-  await expect(card(page, 'bed sizes').getByRole('button', {name:'Meters'})).toHaveAttribute('aria-pressed', 'true');
+  await expect(card(page, 'bed sizes')).toHaveCount(0);
+  expect(pool.view().items.find(i => i.key === 'units').answer.decision).toBe('Meters');
+  await expect(card(page, 'alert(1)')).toBeFocused();
+});
+
+test('a list of text changes clears as it is approved, and any of them can be taken back', async ({page}) => {
+  const lines = [['empty','No habits','No habits yet','Add your first habit'],['error','Load failed','Error: {code}','Could not load. / Retry'],['tip','Tip under the title','Tap a habit to mark it as done',''],['badge','Streak badge','','{count} days'],['save','Save button','Submit','Save']];
+  pool.update({project:'Garden planner', edits:lines.map(([key, where, old, next]) => ({key, topic:'Words on the home page', where, old, new:next}))});
+  await page.setViewportSize({width:390, height:844});
+  await page.getByRole('button', {name:/Garden/}).click();
+  await expect(page.locator('.edit')).toHaveCount(5);
+  await shot(page, '7-edits');
+  const line = where => page.locator('.edit', {has:page.getByRole('heading', {name:where, exact:true})});
+  await line('No habits').getByRole('button', {name:'Approve'}).click();
+  await expect(line('No habits')).toHaveCount(0);
+  await line('Load failed').getByRole('button', {name:'Edit'}).click();
+  await expect(line('Load failed').getByRole('textbox')).toHaveValue('Could not load. / Retry');
+  await line('Load failed').getByRole('textbox').fill('Could not load. Try again.');
+  await line('Load failed').getByRole('button', {name:'Use this'}).click();
+  await expect(line('Load failed')).toHaveCount(0);
+  await page.waitForTimeout(400);
+  await line('Tip under the title').getByRole('button', {name:'Keep old'}).click();
+  await expect(line('Tip under the title')).toHaveCount(0);
+  await page.getByRole('button', {name:'Undo'}).click();
+  await expect(line('Tip under the title')).toBeVisible();
+  await page.getByRole('button', {name:'Approve all 3 texts'}).click();
+  await expect(page.locator('.edit')).toHaveCount(0);
+  await page.getByText('Answered, not sent yet (5)').click();
+  await expect(page.getByText('Approved: remove it')).toBeVisible();
+  await page.locator('.row', {hasText:'Could not load. Try again.'}).getByRole('button', {name:'Change'}).click();
+  await expect(line('Load failed').getByRole('textbox')).toHaveValue('Could not load. Try again.');
+  await line('Load failed').getByRole('button', {name:'Use this'}).click();
+  await expect(line('Load failed')).toHaveCount(0);
+  await shot(page, '8-edits-answered');
+  await page.getByRole('button', {name:'Send to the agent'}).click();
+  await expect(page.getByText('With the agent (5)')).toBeVisible();
+  expect(pool.inbox({project:'Garden planner'}).map(i => [i.key, i.answer.option ?? i.answer.decision])).toEqual([['empty','a'],['error','Could not load. Try again.'],['tip','a'],['badge','a'],['save','a']]);
+});
+
+test('a double tap answers one question, not the one that slides into its place', async ({page}) => {
+  pool.update({project:'Garden planner', complete:true, questions:[], edits:['One','Two','Three'].map(name => ({key:name, where:name, old:'x', new:name}))});
+  await page.getByRole('button', {name:/Garden/}).click();
+  await expect(page.locator('.edit')).toHaveCount(3);
+  const box = await page.getByRole('button', {name:'Approve', exact:true}).first().boundingBox();
+  await page.mouse.dblclick(box.x + 20, box.y + 20, {delay:20});
+  await page.waitForTimeout(300);
+  await expect(page.locator('.edit')).toHaveCount(2);
 });

@@ -56,9 +56,17 @@ function splitFiles(images) {
   return {entries, files};
 }
 
+const EDIT_OPTIONS = ['Use the new text', 'Keep the old text'];
+
 function questionBody(q) {
   if (q.kind === 'task') {
     return {task:text(q.task, `${q.key}: task`), detail:q.detail ? text(q.detail, `${q.key}: detail`) : ''};
+  }
+  if (q.kind === 'edit') {
+    const words = name => typeof q[name] === 'string' ? q[name].trim() : fail(`${q.key}: ${name} must be text. Use "" for nothing.`);
+    const edit = {old:words('old'), new:words('new')};
+    if (edit.old === edit.new) fail(`${q.key}: old and new are the same.`);
+    return {question:text(q.where, `${q.key}: where`), implications:q.why ? text(q.why, `${q.key}: why`) : '', options:EDIT_OPTIONS, edit};
   }
   try {
     const packet = validatePacket({id:'pool', revision:1, title:'Pool', questions:[{...q, id:'1', kind:q.kind || 'question'}]});
@@ -122,17 +130,17 @@ class Pool {
     const list = name => packet[name] === undefined ? [] : Array.isArray(packet[name]) ? packet[name] : fail(`${name} must be a list.`);
     const seen = new Set();
     const keyed = entry => KEY.test(entry?.key ?? '') ? entry.key : fail('Each item needs a key such as "login-provider": letters, digits, dots, dashes or underscores.');
-    const asks = [...list('questions'), ...list('tasks').map(t => ({...t, kind:'task'}))].map(q => {
+    const asks = [...list('questions'), ...list('edits').map(e => ({...e, kind:'edit'})), ...list('tasks').map(t => ({...t, kind:'task'}))].map(q => {
       const key = keyed(q);
       if (seen.has(key.toLowerCase())) fail(`${key} appears twice.`);
       seen.add(key.toLowerCase());
-      return {key, topic:q.topic ? text(q.topic, `${key}: topic`) : 'General', kind:q.kind === 'task' ? 'task' : 'question', blocking:q.blocking === true ? 1 : 0,
+      return {key, topic:q.topic ? text(q.topic, `${key}: topic`) : 'General', kind:['task', 'edit'].includes(q.kind) ? q.kind : 'question', blocking:q.blocking === true ? 1 : 0,
         ...withFiles(questionBody(q)), reply:q.reply ? text(q.reply, `${key}: reply`) : ''};
     });
     const replies = list('replies').map(r => ({key:keyed(r), text:text(r.text, `${r.key}: text`)}));
-    const closes = list('close').map(c => ({key:keyed(c), note:text(c.note, `${c.key}: note`), withdrawn:c.withdrawn === true}));
+    const closes = list('close').flatMap(c => (Array.isArray(c?.keys) ? c.keys : [c?.key]).map(key => ({key:keyed({key}), note:text(c.note, `${key}: note`), withdrawn:c.withdrawn === true})));
     if (packet.complete !== undefined && typeof packet.complete !== 'boolean') fail('complete must be true or false.');
-    if (packet.complete && !Array.isArray(packet.questions)) fail('complete needs questions: the full list you still have open, or [] for none.');
+    if (packet.complete && !Array.isArray(packet.questions)) fail('complete needs questions, and edits if you have any: the full list you still have open, or [] for none.');
 
     return this.tx(() => {
       const result = {added:[], changed:[], unchanged:[], replied:[], closed:[], withdrawn:[], refused:[]};

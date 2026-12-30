@@ -160,3 +160,16 @@ test('opening waits its turn while another agent is creating the pool', async ()
   setTimeout(() => { other.exec('COMMIT'); other.close(); }, 200);
   (await openPool(home)).close();
 });
+
+test('text changes are approved line by line, listed as complete, and closed together', async () => {
+  const pool = await openPool(':memory:');
+  const edits = [{key:'a', where:'Title', old:'Hi', new:'Hello'}, {key:'b', where:'Tip', old:'Tap it', new:''}];
+  pool.update(packet({questions:[], edits, complete:true}));
+  assert.throws(() => pool.update(packet({edits:[{key:'c', where:'Same', old:'x', new:'x'}]})), /old and new are the same/);
+  assert.throws(() => pool.update(packet({edits:[{key:'c', where:'Gone', new:'x'}]})), /old must be text/);
+  for (const i of pool.view().items) pool.respond({id:i.id, revision:1, type:'option', value:'a'});
+  pool.send({project:'Demo'});
+  assert.deepEqual(pool.inbox({project:'Demo'}).map(i => [i.edit.new, i.answer.decision]), [['Hello','Use the new text'],['','Use the new text']]);
+  assert.deepEqual(pool.update(packet({close:[{keys:['a','b'], note:'Shipped.'}]})).closed, ['a','b']);
+  pool.close();
+});
