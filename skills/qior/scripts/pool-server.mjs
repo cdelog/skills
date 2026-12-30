@@ -41,8 +41,16 @@ function runWake(command, address, message) {
   });
 }
 
-export function wakeMessage(reason, {project, source, count}) {
+export function wakeMessage(reason, {project, source, count, key, task, detail, note}) {
   const who = `--project "${project}" --source "${source}"`;
+  if (reason === 'start') return `[QIOR pool, automated notice] The owner pressed "Let's do it" on this to-do and is coming to this chat to do it with you now.
+
+To-do: ${task}${detail ? `\n${detail}` : ''}${note ? `\n\nThe owner added: ${note}` : ''}
+
+Get ready first: check that it is still needed, do every part you can without them, and have the links, values and files at hand. Then reply here with what is ready and the first step for them, one step at a time. This starts the work. It does not approve anything they would normally approve.
+
+When it is finished, close ${key} in the pool with a note on the result. If it is already done or no longer needed, close it and say so. The pool command is:
+node "${CLI}" update packet.json   with {"project": "${project}", "source": "${source}", "close": [{"key": "${key}", "note": "..."}]}`;
   return reason === 'answers'
     ? `[QIOR pool, automated notice] The owner sent ${count} answer${count === 1 ? '' : 's'} for ${project}. Read them with:\nnode "${CLI}" inbox ${who}\nAct on each one, then close it or reply in the pool so it leaves the inbox.`
     : `[QIOR pool, automated notice] The owner is about to answer questions for ${project}. Bring your list up to date: read your inbox, then send one update with "complete": true and only the questions that still need the owner. An empty list is a good answer. Do not add questions to fill it. See the list with:\nnode "${CLI}" list ${who}`;
@@ -96,6 +104,15 @@ export async function startServer({pool, home, port = 4747, allowHosts = [], qui
       if (!project) return send(400, {error:'Name a project.'});
       pool.send({project});
       notify('answers', pool.unread(project));
+    }
+    else if (url.pathname === '/api/start') {
+      const todo = pool.startable(body.id), note = typeof body.note === 'string' ? body.note.trim() : '';
+      if (!command || !todo.address) return send(400, {error:'This agent can’t be messaged from here. Open its chat instead.'});
+      // The owner is about to go there, so wait and say whether the message got through.
+      const error = await runWake(command, todo.address, wakeMessage('start', {...todo, note}));
+      pool.wakeResult(todo, error);
+      if (error) return send(502, {error:'The message didn’t get through. Try again, or open the chat yourself.'});
+      pool.started(body.id, note);
     }
     else if (url.pathname === '/api/refresh') notify('refresh', command ? pool.refreshTargets(project) : []);
     else return send(404, {error:'Not found.'});

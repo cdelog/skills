@@ -22,6 +22,10 @@ header{margin-inline:0;flex-wrap:wrap}
 .topic h2,h2.topic{font-size:15px;font-weight:650;margin:0}
 h2.topic{margin-top:30px}
 .topic button{margin-left:auto}
+.from{font-size:13px;color:var(--dim);margin-bottom:6px}
+.from b{color:var(--green);font-size:15px}
+.told{font-size:14px;margin:12px 0 0;padding:9px 12px;border-radius:10px;background:var(--wash)}
+.told+.actions,.note+.actions{margin-top:12px}
 .edit{padding:12px 14px;margin:10px 0}
 .edit h3{font-size:13px;font-weight:600;color:var(--dim);margin:0 0 6px}
 .edit .implications{font-size:13px;margin:0 0 6px}

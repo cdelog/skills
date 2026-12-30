@@ -12,7 +12,7 @@ const SCHEMA = `
 CREATE TABLE IF NOT EXISTS sources(
   project TEXT NOT NULL COLLATE NOCASE, source TEXT NOT NULL COLLATE NOCASE,
   address TEXT NOT NULL DEFAULT '', confirmed_at INTEGER, seen_at INTEGER,
-  refresh_at INTEGER, wake_error TEXT NOT NULL DEFAULT '',
+  refresh_at INTEGER, wake_error TEXT NOT NULL DEFAULT '', agent TEXT NOT NULL DEFAULT '',
   PRIMARY KEY(project, source));
 CREATE TABLE IF NOT EXISTS items(
   id INTEGER PRIMARY KEY, project TEXT NOT NULL COLLATE NOCASE, source TEXT NOT NULL COLLATE NOCASE,
@@ -96,6 +96,8 @@ export async function openPool(home = poolHome()) {
     try {
       if (path !== ':memory:') db.exec('PRAGMA journal_mode=WAL;');
       db.exec(SCHEMA);
+      // Pools made before agents had names.
+      if (!db.prepare('PRAGMA table_info(sources)').all().some(column => column.name === 'agent')) db.exec("ALTER TABLE sources ADD COLUMN agent TEXT NOT NULL DEFAULT ''");
       break;
     } catch (error) {
       if (tries >= 100 || !/locked|busy/i.test(error.message)) { db.close(); throw error; }
@@ -127,6 +129,7 @@ class Pool {
   update(packet, now = Date.now()) {
     if (!packet || typeof packet !== 'object') fail('Supply a pool packet.');
     const {project, source, address} = checkIdentity(packet);
+    const agent = packet.agent ? text(packet.agent, 'agent').slice(0, 80) : '';
     const list = name => packet[name] === undefined ? [] : Array.isArray(packet[name]) ? packet[name] : fail(`${name} must be a list.`);
     const seen = new Set();
     const keyed = entry => KEY.test(entry?.key ?? '') ? entry.key : fail('Each item needs a key such as "login-provider": letters, digits, dots, dashes or underscores.');
@@ -148,8 +151,9 @@ class Pool {
       const find = key => this.get('SELECT * FROM items WHERE project=? AND key=?', project, key);
       const unread = item => item.state === 'answered' && !item.read_at;
       const UNREAD = 'The owner has answered this and you have not read it. Run inbox, then decide.';
-      this.run(`INSERT INTO sources(project,source,address,seen_at) VALUES(?,?,?,?)
-        ON CONFLICT DO UPDATE SET seen_at=excluded.seen_at, address=CASE excluded.address WHEN '' THEN address ELSE excluded.address END`, project, source, address, now);
+      this.run(`INSERT INTO sources(project,source,address,seen_at,agent) VALUES(?,?,?,?,?)
+        ON CONFLICT DO UPDATE SET seen_at=excluded.seen_at, address=CASE excluded.address WHEN '' THEN address ELSE excluded.address END,
+        agent=CASE excluded.agent WHEN '' THEN agent ELSE excluded.agent END`, project, source, address, now, agent);
 
       const reply = (item, message) => {
         this.log(item.id, 'reply', {text:message}, now);
@@ -202,6 +206,7 @@ class Pool {
         if (!item) refuse(c.key, 'No such item.');
         else if (item.state === 'closed') refuse(c.key, 'Already closed.');
         else if (unread(item)) refuse(c.key, UNREAD);
+        else if (item.state === 'todo' && !c.withdrawn && this.get("SELECT 1 FROM events WHERE item=? AND type='started'", item.id)) close(item, c.note, false);
         else if (item.state !== 'answered' && !c.withdrawn) refuse(c.key, 'The owner has no answer here. Set withdrawn to true if the question no longer matters.');
         else close(item, c.note, item.state !== 'answered');
       }
@@ -255,7 +260,7 @@ class Pool {
         state:row.state, sent:!!row.sent_at, read:!!row.read_at, answer:row.answer ? JSON.parse(row.answer) : null, createdAt:row.created_at, changedAt:row.changed_at,
         ...body, images:(body.images || []).map(({file, ...entry}) => ({...entry, src:`/file/${file}`})), thread:this.thread(row.id)};
     });
-    return {items, sources:this.all('SELECT project,source,address!=\'\' AS wakes,confirmed_at AS confirmedAt,refresh_at AS refreshAt,wake_error AS wakeError FROM sources ORDER BY project,source')};
+    return {items, sources:this.all('SELECT project,source,agent,address!=\'\' AS wakes,confirmed_at AS confirmedAt,refresh_at AS refreshAt,wake_error AS wakeError FROM sources ORDER BY project,source')};
   }
 
   history(limit = 300) {
@@ -263,6 +268,16 @@ class Pool {
       id:row.id, project:row.project, topic:row.topic, kind:row.kind, text:JSON.parse(row.body).question || JSON.parse(row.body).task, revision:row.revision,
       options:JSON.parse(row.body).options || [], answer:row.answer ? JSON.parse(row.answer) : null, outcome:row.outcome, closedAt:row.changed_at, thread:this.thread(row.id)}));
   }
+
+  // The owner wants to work on a to-do now. What the agent needs to hear, or an error if it can't be told.
+  startable(id) {
+    const item = this.get('SELECT * FROM items WHERE id=?', Number(id));
+    if (item?.state !== 'todo') throw Object.assign(Error('This is no longer on your to-do list.'), {conflict:true});
+    const body = JSON.parse(item.body);
+    return {project:item.project, source:item.source, address:this.address(item.project, item.source), key:item.key, task:body.task || body.question, detail:body.detail || body.implications || ''};
+  }
+
+  started(id, note = '', now = Date.now()) { this.log(Number(id), 'started', {note}, now); }
 
   file(hash) { return this.get('SELECT type,bytes FROM files WHERE hash=?', hash); }
 

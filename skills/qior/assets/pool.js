@@ -59,6 +59,7 @@ function threadHTML(item) {
     if (e.type === 'reply') return ['The agent replied', e.text, e.at];
     if (e.type === 'answered') return e.answer.type === 'clarify' ? ['You asked', e.answer.questionForAgent, e.at, 'you'] : ['You answered', answerText(e.answer), e.at, 'you'];
     if (e.type === 'todo') return ['You, making it a to-do', e.note, e.at, 'you'];
+    if (e.type === 'started') return ['You', `Let’s do it.${e.note ? ` ${e.note}` : ''}`, e.at, 'you'];
     if (e.type === 'reopened') return ['You', 'Reopened this.', e.at, 'you'];
     // New pictures alone also count as a change, and repeating the same words would only add to the reading.
     if (e.type === 'changed' && wording(e.before) !== wording(item)) return ['Before it was reworded', wording(e.before), e.at];
@@ -144,6 +145,16 @@ function questionBlocks() {
   return blocks;
 }
 
+const agentOf = item => { const s = data.sources.find(s => s.project === item.project && s.source === item.source); return {name:s?.agent || item.project, wakes:!!(data.canWake && s?.wakes)}; };
+
+function todoActions(item) {
+  const {name, wakes} = agentOf(item), started = item.thread.findLast(e => e.type === 'started');
+  return `<label class="note-label" for="note-${item.id}">${item.task ? 'Anything the agent should know (optional)' : 'What did you find out or decide?'}</label><textarea class="note" rows="1" id="note-${item.id}"></textarea>
+    ${started ? `<p class="told" role="status"><b>${esc(name)} is getting ready.</b> You told it ${ago(started.at)}. Carry on in its chat.</p>` : ''}
+    <div class="actions">${wakes ? `<button class="${started ? '' : 'primary'}" data-act="start">${started ? 'Tell it again' : 'Let’s do it'}</button>` : ''}<button data-act="done">${item.task ? 'Already done' : 'Done'}</button>${item.task ? '' : '<button data-act="reopen">Answer it as a question</button>'}</div>
+    ${wakes ? '' : `<p class="told">Open the ${esc(name)} chat to work on this.</p>`}`;
+}
+
 function todoBlocks() {
   const list = todos();
   if (!list.length) return [['empty', '<div class="empty"><h2>Nothing on your list</h2><p>Use “Make it a to-do” on a question you can’t answer from here.</p></div>']];
@@ -152,10 +163,10 @@ function todoBlocks() {
     blocks.push([`todo:${name}`, `<h2 class="topic">${esc(name)}</h2>`]);
     for (const item of items.sort((a, b) => b.blocking - a.blocking || a.id - b.id)) {
       const done = item.state === 'answered';
-      blocks.push([`card:${item.id}`, `<article class="question" tabindex="-1" data-id="${item.id}">${metaHTML(item)}<h2>${esc(item.task || item.question)}</h2>
+      blocks.push([`card:${item.id}`, `<article class="question" tabindex="-1" data-id="${item.id}"><div class="from"><b>${esc(agentOf(item).name)}</b> chat</div>${metaHTML(item)}<h2>${esc(item.task || item.question)}</h2>
         ${item.detail || item.implications ? `<p class="implications">${linkedText(item.detail || item.implications)}</p>` : ''}${threadHTML(item)}
         ${done ? `<p class="saved">${esc(answerText(item.answer))}</p><div class="actions"><button data-act="reopen">Not done yet</button></div>`
-          : `<label class="note-label" for="note-${item.id}">${item.task ? 'Anything the agent should know (optional)' : 'What did you find out or decide?'}</label><textarea class="note" id="note-${item.id}"></textarea><div class="saveline"><button class="primary" data-act="done">Done</button>${item.task ? '' : '<button class="quiet" data-act="reopen">Answer it as a question</button>'}</div>`}</article>`]);
+          : todoActions(item)}</article>`]);
     }
   }
   return blocks;
@@ -164,7 +175,7 @@ function todoBlocks() {
 function historyBlocks() {
   const rows = history.filter(i => i.project === project);
   return [['hhead', `<section class="head"><h1>${esc(project)}</h1></section>`], ...(rows.length ? rows.map(i => [`h:${i.id}`, `<details class="row" data-group="h${i.id}" data-id="${i.id}" ${opened.has(`h${i.id}`) ? 'open' : ''}><summary><span class="q">${esc(i.text)}</span></summary>
-    <p class="outcome"><b>${i.answer ? 'Settled' : 'Withdrawn by the agent'}, ${ago(i.closedAt)}:</b> ${linkedText(i.outcome)}</p>${threadHTML(i)}
+    <p class="outcome"><b>${i.thread.findLast(e => ['closed', 'withdrawn'].includes(e.type))?.type === 'closed' ? 'Settled' : 'Withdrawn by the agent'}, ${ago(i.closedAt)}:</b> ${linkedText(i.outcome)}</p>${threadHTML(i)}
     <div class="actions"><button data-act="reopen">Reopen</button></div></details>`]) : [['empty', '<div class="empty"><h2>No history yet</h2></div>']])];
 }
 
@@ -280,6 +291,14 @@ const act = {
   },
   async cancel(item) { setDraft(item.id, null); },
   async later(item) { await respond(item, 'later'); setDraft(item.id, null); say('Set aside under “Decide later”.'); },
+  async start(item, button) {
+    const {name} = agentOf(item);
+    button.textContent = `Telling ${name}…`;
+    try { await api('/api/start', {id:item.id, note:document.getElementById(`note-${item.id}`).value}); }
+    catch (error) { button.textContent = 'Let’s do it'; throw error; }
+    setDraft(item.id, null);
+    say(`${name} is getting ready. Go to its chat.`);
+  },
   async done(item) { await respond(item, 'done', {note:document.getElementById(`note-${item.id}`).value}); setDraft(item.id, null); },
   async reopen(item) { await respond(item, 'reopen'); setDraft(item.id, null); if (item.state !== 'later') say('It’s back in your list.'); }
 };
