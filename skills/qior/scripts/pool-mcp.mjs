@@ -42,8 +42,8 @@ export function questionsFor(pool, {project, keys}) {
   if (!mine.length && !sources.some(s => s.project.toLowerCase() === project.trim().toLowerCase())) throw Error(`No project called ${project}. The pool has: ${[...new Set(sources.map(s => s.project))].join(', ') || 'none yet'}.`);
   const questions = mine.filter(i => i.kind !== 'task' && (!wanted || wanted.has(i.key.toLowerCase())) && (i.state === 'open' || (i.state === 'answered' && !i.sent && i.answer.type !== 'done')))
     .sort((a, b) => b.blocking - a.blocking || a.topic.localeCompare(b.topic) || a.id - b.id)
-    .map(({id, key, topic, blocking, revision, question, implications, options, recommended, considerB, images, answer, thread}) =>
-      ({id, key, topic, blocking, revision, question, implications, options, recommended, considerB, images, answer, thread:thread.filter(e => ['reply','answered'].includes(e.type))}));
+    .map(({id, key, topic, blocking, revision, question, implications, options, recommended, considerB, edit, images, answer, thread}) =>
+      ({id, key, topic, blocking, revision, question, implications, options, recommended, considerB, edit, images, answer, thread:thread.filter(e => ['reply','answered'].includes(e.type))}));
   return {project:mine[0]?.project ?? project.trim(), questions};
 }
 

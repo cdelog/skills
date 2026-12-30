@@ -64,7 +64,7 @@ function controlsHTML(q) {
 function draw() {
   const sent = shown.sent || 0;
   $('#view').innerHTML = shown.questions.map(q => `<article class="question" data-id="${q.id}"><div class="meta">${q.blocking ? '<strong>Blocking work</strong>' : ''}<span>${esc(q.topic)}</span></div>
-    <h2>${esc(q.question)}</h2><p class="implications">${linkedText(q.implications)}</p>${threadHTML(q)}<div class="files"></div><div class="controls">${controlsHTML(q)}</div></article>`).join('')
+    <h2>${esc(q.question)}</h2><p class="implications">${linkedText(q.implications)}</p>${threadHTML(q)}${q.edit ? `<div class="old">${q.edit.old ? `<del>${esc(q.edit.old)}</del>` : '<i>Nothing today</i>'}</div><div class="new">${q.edit.new ? esc(q.edit.new) : '<i>Remove it</i>'}</div>` : ''}<div class="files"></div><div class="controls">${controlsHTML(q)}</div></article>`).join('')
     || `<p class="muted">${sent ? 'All sent. ' : ''}Nothing in ${esc(shown.project)} needs you right now.</p>`;
   for (const q of shown.questions) drawFiles(q);
   drawSend();

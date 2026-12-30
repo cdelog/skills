@@ -38,6 +38,13 @@ test('answers are saved and sent together, and a reworded question refuses only 
   pool.close();
 });
 
+test('text changes reach the page with their old and new words', async () => {
+  const {pool, call} = await setup();
+  pool.update({project:'Demo', edits:[{key:'line', where:'Title', old:'Hi', new:'Hello'}]});
+  assert.deepEqual((await call('show_questions', {project:'Demo', keys:['line']})).structuredContent.questions[0].edit, {old:'Hi', new:'Hello'});
+  pool.close();
+});
+
 test('an unknown project is an error the agent can act on, and keys narrow the list', async () => {
   const {pool, call} = await setup();
   const wrong = await call('show_questions', {project:'Dmeo'});
