@@ -72,3 +72,8 @@ a{color:var(--green)}
 .keys{font-size:12px;color:var(--dim);margin-top:26px}
 @media(max-width:600px){.head h1{font-size:24px}.tabs{width:100%}.tabs button{flex:1;padding-inline:6px}.keys{display:none}header{padding-top:14px}}
 @media(prefers-reduced-motion:no-preference){button{transition:background-color .12s,border-color .12s}}
+.choice{display:flex;gap:8px}
+.choice .option{flex:1;min-width:0}
+.pencil{flex:none;width:44px;min-height:44px;padding:0;display:grid;place-items:center;color:var(--dim)}
+.pencil:hover,.pencil[aria-expanded=true]{color:var(--green);border-color:var(--green)}
+.noting{margin:0 0 6px}
