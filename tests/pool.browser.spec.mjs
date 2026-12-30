@@ -29,8 +29,9 @@ test('answer one project, follow up, send, and move to the next', async ({page})
   await expect(card(page, 'easier for you to scan').locator('img').first()).toHaveJSProperty('naturalWidth', 560);
   await shot(page, '1-open');
   const streak = card(page, 'missed day reset');
-  await streak.getByLabel(/^Note, if it needs one/).fill('Only for daily habits.');
-  await streak.getByRole('button', {name:/Allow one/}).click();
+  await streak.getByRole('button', {name:'Choose a and add a note'}).click();
+  await page.keyboard.type('Only for daily habits.');
+  await streak.getByRole('button', {name:'Answer (a)'}).click();
   await expect(streak).toHaveCount(0);
   await expect(page.getByText('Answered, not sent yet (1)')).toBeVisible();
   expect(pool.view().items[0].answer).toMatchObject({option:'a', note:'Only for daily habits.'});
@@ -81,6 +82,42 @@ test('a rewording mid-answer keeps the typing and refuses the stale choice', asy
   await page.getByRole('button', {name:'Reopen'}).click();
   await page.getByRole('button', {name:/^Questions/}).click();
   await expect(units).toBeVisible();
+});
+
+test('a pencil holds the answer until its note is written', async ({page}) => {
+  await page.setViewportSize({width:390, height:844});
+  await page.getByRole('button', {name:/Garden/}).click();
+  const units = card(page, 'bed sizes'), answer = () => pool.view().items.find(i => i.key === 'units').answer;
+  const pencil = await units.getByRole('button', {name:'Choose b and add a note'}).boundingBox();
+  expect(Math.min(pencil.width, pencil.height)).toBeGreaterThanOrEqual(44);
+  await expect(units.getByRole('textbox')).toHaveCount(0);
+  await units.getByRole('button', {name:'Choose b and add a note'}).click();
+  await expect(units.getByRole('textbox')).toBeFocused();
+  await page.keyboard.type('Round to the nearest inch');
+  await shot(page, '10-note');
+  // Another option takes the note over, and nothing is answered yet.
+  await units.getByRole('button', {name:/Feet/}).click();
+  await expect(units.getByLabel('Your note with (a)')).toHaveValue('Round to the nearest inch');
+  expect(answer()).toBeFalsy();
+  // The options changing underneath asks for another look.
+  pool.update({...garden, questions:[{...garden.questions[0], options:['Feet and inches','Meters']}]});
+  await expect(units.getByText('Feet and inches')).toBeVisible();
+  await units.getByRole('button', {name:'Answer (a)'}).click();
+  await expect(page.locator('#status')).toHaveText(/reworded while you were writing/);
+  await units.getByRole('button', {name:'Answer (a)'}).click();
+  await expect(units).toHaveCount(0);
+  expect(answer()).toMatchObject({option:'a', note:'Round to the nearest inch'});
+  // Undo brings the note back with its option.
+  await page.getByRole('button', {name:'Undo'}).click();
+  await expect(units.getByLabel('Your note with (a)')).toHaveValue('Round to the nearest inch');
+  await units.getByRole('button', {name:'Cancel'}).click();
+  await expect(units.getByRole('textbox')).toHaveCount(0);
+  // Past the double tap guard, which a person can't outrun here.
+  await page.waitForTimeout(400);
+  await units.getByRole('button', {name:/Meters/}).click();
+  await expect(units).toHaveCount(0);
+  expect(answer().option).toBe('b');
+  expect(answer().note).toBeUndefined();
 });
 
 test('keyboard answers, and text from agents stays text', async ({page}) => {

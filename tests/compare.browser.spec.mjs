@@ -115,7 +115,7 @@ test('the pool compares photos and live pages, and answering keeps pages in plac
     await page.locator('#viewer-side').click();
     await shot(page, 'c7-pool-side');
     await page.locator('#viewer-options [data-go="c"]').click();
-    await page.getByRole('button', {name:'Choose C'}).click();
+    await page.getByRole('button', {name:'Choose C', exact:true}).click();
     await expect.poll(() => pool.view().items.map(i => i.answer?.decision)).toEqual(['Photo 3','Calm, light background']);
     const direct = await fetch(site.url + pool.view().items[1].images[0].src);
     expect(direct.headers.get('content-security-policy')).toMatch(/^sandbox allow-scripts; default-src 'none'/);

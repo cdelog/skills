@@ -5,7 +5,8 @@ const store = {
 let data = null, history = [], tab = 'questions', project = store.get('project');
 const opened = new Set(), answered = [];
 
-// A draft is what is typed but not saved: {mode, text}. It survives closing the tab.
+// A draft is what is typed but not saved: {mode, text}, plus {option, revision} for a note on an option.
+// It survives closing the tab.
 const draft = id => store.get(`draft.${id}`);
 const setDraft = (id, value) => store.set(`draft.${id}`, value);
 
@@ -86,17 +87,26 @@ function editHTML(item) {
       : '<div class="actions"><button class="approve" data-act="option" data-value="a">Approve</button><button data-act="option" data-value="b">Keep old</button><button data-act="mode" data-value="custom">Edit</button><button data-act="mode" data-value="clarify">Ask</button></div>'}</article>`;
 }
 
+const PENCIL = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14 7l3 3"/></svg>';
+
+// Tapping an option answers at once. Its pencil opens a note under it, and nothing is saved until the note is.
+function optionHTML(item, option, i) {
+  const letter = letterOf(i), d = draft(item.id), noting = d?.mode === 'option' && d.option === letter;
+  return `<div class="choice"><button class="option" data-act="option" data-value="${letter}" ${noting ? 'aria-pressed="true"' : ''}><span class="letter">${letter}</span><span>${linkedText(option)}${i === 0 && item.recommended ? '<span class="recommend-tag">Recommended</span>' : ''}${i === 1 && item.considerB ? `<span class="consider-b">Consider (b) because ${esc(item.considerB)}</span>` : ''}</span></button><button class="pencil" data-act="note" data-value="${letter}" aria-expanded="${noting}" aria-label="Choose ${letter} and add a note" title="Choose ${letter} and add a note">${PENCIL}</button></div>
+    ${noting ? `<div class="noting"><label class="note-label" for="note-${item.id}">Your note with (${letter})</label><textarea class="note" id="note-${item.id}"></textarea><div class="saveline"><button class="primary" data-act="save">Answer (${letter})</button><button class="quiet" data-act="cancel">Cancel</button></div></div>` : ''}`;
+}
+
 function cardHTML(item) {
   if (item.edit) return editHTML(item);
   const mode = draft(item.id)?.mode || '';
-  const [label, placeholder, save] = MODES[mode] || ['Note, if it needs one. Then pick an answer.', ''];
+  const [label, placeholder, save] = MODES[mode] || [];
   return `<article class="question" tabindex="-1" data-id="${item.id}">${metaHTML(item)}
     <h2>${esc(item.question)}</h2><p class="implications">${linkedText(item.implications)}</p>${threadHTML(item)}
     ${item.images.length ? picturesHTML(item) : ''}
-    <div class="options">${item.options.map((option, i) => `<button class="option" data-act="option" data-value="${letterOf(i)}"><span class="letter">${letterOf(i)}</span><span>${linkedText(option)}${i === 0 && item.recommended ? '<span class="recommend-tag">Recommended</span>' : ''}${i === 1 && item.considerB ? `<span class="consider-b">Consider (b) because ${esc(item.considerB)}</span>` : ''}</span></button>`).join('')}</div>
+    <div class="options">${item.options.map((option, i) => optionHTML(item, option, i)).join('')}</div>
     <div class="actions">${[['custom', 'Custom answer'], ['clarify', 'Ask first'], ['todo', 'Make it a to-do'], ['later', 'Decide later']].map(([type, text]) => `<button class="special" data-act="${type === 'later' ? 'later' : 'mode'}" data-value="${type}" ${type === 'later' ? '' : `aria-pressed="${mode === type}"`}>${text}</button>`).join('')}</div>
-    <label class="note-label" for="note-${item.id}">${label}</label><textarea class="note" rows="1" id="note-${item.id}" placeholder="${placeholder}"></textarea>
-    ${mode ? `<div class="saveline"><button class="primary" data-act="save">${save}</button><button class="quiet" data-act="cancel">Cancel</button></div>` : ''}
+    ${label ? `<label class="note-label" for="note-${item.id}">${label}</label><textarea class="note" rows="1" id="note-${item.id}" placeholder="${placeholder}"></textarea>
+    <div class="saveline"><button class="primary" data-act="save">${save}</button><button class="quiet" data-act="cancel">Cancel</button></div>` : ''}
   </article>`;
 }
 
@@ -265,15 +275,23 @@ const lastAnswer = () => answered.findLast(ids => ids.some(id => data.items.some
 async function takeBack(item) {
   const {type, note, decision, questionForAgent} = item.answer;
   await respond(item, 'reopen');
-  setDraft(item.id, type === 'option' ? (note ? {text:note} : null) : {mode:type, text:decision ?? questionForAgent});
+  setDraft(item.id, type === 'option' ? (note ? {mode:'option', option:item.answer.option, revision:item.revision, text:note} : null) : {mode:type, text:decision ?? questionForAgent});
 }
 
 const act = {
   async option(item, button) {
-    const d = draft(item.id);
-    await respond(item, 'option', {value:button.dataset.value, note:d?.mode ? '' : d?.text ?? ''});
+    // With a note open, another option takes the note over instead of answering without it.
+    if (draft(item.id)?.mode === 'option') return act.note(item, button);
+    await respond(item, 'option', {value:button.dataset.value});
     setDraft(item.id, null);
     answered.push([item.id]);
+  },
+  async note(item, button) {
+    const option = button.dataset.value, d = draft(item.id);
+    if (button.dataset.act === 'note' && d?.mode === 'option' && d.option === option) return void setDraft(item.id, d.text ? {text:d.text} : null);
+    setDraft(item.id, {mode:'option', option, revision:item.revision, text:d?.text || ''});
+    render();
+    document.getElementById(`note-${item.id}`)?.focus();
   },
   change:takeBack,
   async mode(item, button) {
@@ -284,8 +302,13 @@ const act = {
     document.getElementById(`note-${item.id}`)?.focus();
   },
   async save(item) {
-    const mode = draft(item.id).mode, note = document.getElementById(`note-${item.id}`).value;
-    await respond(item, mode, {note});
+    const d = draft(item.id), {mode} = d, note = document.getElementById(`note-${item.id}`).value;
+    // The letter may mean something else now, so look again before it counts.
+    if (mode === 'option' && d.revision !== item.revision) {
+      setDraft(item.id, {...d, revision:item.revision});
+      throw Error('This was reworded while you were writing. Check it, then answer again.');
+    }
+    await respond(item, mode, {note, value:d.option});
     setDraft(item.id, null);
     if (mode === 'todo') say('Moved to your to-do list.'); else answered.push([item.id]);
   },
@@ -348,8 +371,8 @@ let moved = -1000;
 
 document.addEventListener('input', event => {
   if (!event.target.matches('.note')) return;
-  const id = Number(event.target.closest('[data-id]').dataset.id), mode = draft(id)?.mode;
-  setDraft(id, mode || event.target.value ? {mode, text:event.target.value} : null);
+  const id = Number(event.target.closest('[data-id]').dataset.id), d = draft(id);
+  setDraft(id, d?.mode || event.target.value ? {...d, text:event.target.value} : null);
 });
 document.addEventListener('toggle', event => {
   const key = event.target.dataset?.group;
