@@ -74,7 +74,7 @@ test('record the demo walkthrough',async({browser})=>{
 
   await show('[data-id="2"]');
   await click(page.locator('[data-id="2"] [data-zoom="1"]'),1400);
-  await click(page.locator('#close-zoom'),500);
+  await click(page.locator('#viewer-close'),500);
   await click(page.locator('[data-id="2"] [data-option="b"]'),400);
   await click(page.locator('#note-2'),200);
   await page.locator('#note-2').pressSequentially('Streaks are the reason to open it.',{delay:45});

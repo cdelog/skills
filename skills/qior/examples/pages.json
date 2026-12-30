@@ -1,0 +1,16 @@
+{
+  "id": "qior-pages-round-1",
+  "revision": 1,
+  "title": "Pick a home page",
+  "questions": [
+    {
+      "id": "1",
+      "question": "Which home page should we build?",
+      "implications": "Your choice sets the colors for the whole app. Both pages are live, so open them and try the button.",
+      "options": [
+        {"text": "Calm, light background", "files": {"Desktop 1280": "pages/calm.html", "Phone 390": "pages/calm.html"}},
+        {"text": "Night, dark background", "files": {"Desktop 1280": "pages/night.html", "Phone 390": "pages/night.html"}}
+      ]
+    }
+  ]
+}

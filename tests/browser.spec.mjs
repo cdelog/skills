@@ -47,8 +47,8 @@ test('clarification stays open and saved progress restores it',async({page})=>{
 test('mobile width preserves paired images, zoom, and option selection',async({page})=>{
   await page.setViewportSize({width:390,height:844});await page.goto(target);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  await page.locator('[data-zoom="0"]').click();await expect(page.locator('#zoom')).toBeVisible();
-  await page.getByRole('button',{name:'Close full-size image'}).click();
+  await page.locator('[data-zoom="0"]').click();await expect(page.locator('#viewer')).toBeVisible();
+  await page.locator('#viewer-close').click();
   await expect(page.locator('#output')).toHaveValue(/1: Unanswered/);
   await page.locator('[data-id="1"] [data-option="a"]').click();
   await page.locator('[data-id="2"] [data-option="b"]').click();
@@ -101,24 +101,26 @@ test('cards show plain implications and only the supported reason for option B',
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
-test('image preview stays beside the source image in a tall sheet and on a scrolled page',async({page})=>{
-  for (const viewport of [{width:728,height:2600},{width:1280,height:800},{width:390,height:844}]) {
-    await page.setViewportSize(viewport);
-    await page.goto(target);
-    const source=page.locator('[data-zoom="0"]');
-    await source.scrollIntoViewIfNeeded();
-    const before=await source.boundingBox();
-    const scrollBefore=await page.evaluate(()=>scrollY);
-    await source.click();
-    await expect(page.locator('#zoom')).toBeVisible();
-    const preview=await page.locator('#zoom').boundingBox();
-    const sourceCenter=before.y+before.height/2;
-    // The preview overlaps the original image's vertical position instead of centering on the full sheet.
-    expect(preview.y).toBeLessThan(sourceCenter);
-    expect(preview.y+preview.height).toBeGreaterThan(sourceCenter);
-    expect(Math.abs(await page.evaluate(()=>scrollY)-scrollBefore)).toBeLessThan(2);
-    expect(preview.y).toBeGreaterThanOrEqual(15);
-    expect(preview.y+preview.height).toBeLessThanOrEqual(viewport.height-15);
-    await page.getByRole('button',{name:'Close full-size image'}).click();
-  }
+
+test('opening an option link leaves the answer unchanged', async ({page, context}) => {
+  await context.route('https://example.org/**', route => route.fulfill({body:'Example'}));
+  await page.goto(target);
+  await page.locator('#loader summary').click();
+  const url = 'https://example.org/' + 'a'.repeat(100);
+  await page.locator('#input-json').fill(JSON.stringify({
+    id:'links', revision:1, title:'Links', questions:[{
+      id:'1', kind:'question', question:'Which page?', implications:'Review ' + url + '.',
+      options:['Open ' + url, 'Keep the current page']
+    }]
+  }));
+  await page.locator('#load-json').click();
+  await page.setViewportSize({width:375,height:700});
+  await expect(page.locator('.implications a')).toHaveAttribute('href',url);
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(375);
+  const popup = page.waitForEvent('popup');
+  await page.locator('.option a').click();
+  await expect(await popup).toHaveURL(url);
+  await expect(page.locator('[data-option="a"]')).toHaveAttribute('aria-pressed','false');
+  await page.locator('.option .letter').first().click();
+  await expect(page.locator('[data-option="a"]')).toHaveAttribute('aria-pressed','true');
 });

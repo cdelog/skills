@@ -1,0 +1,27 @@
+{
+  "id": "qior-compare-round-1",
+  "revision": 1,
+  "title": "Pick a dashboard theme",
+  "questions": [
+    {
+      "id": "1",
+      "kind": "comparison",
+      "question": "Which dashboard theme should ship first?",
+      "implications": "The theme you pick becomes the default for every new account. The other two stay available as settings.",
+      "options": [
+        "Green on light, one wide card.",
+        "Dark, two cards side by side.",
+        "Warm light, three narrow cards."
+      ],
+      "recommended": true,
+      "images": [
+        {"path": "compare-a-desktop.png", "alt": "Green header, one wide card, light background", "option": "a", "view": "Desktop 1280"},
+        {"path": "compare-b-desktop.png", "alt": "Mint header, two cards, dark background", "option": "b", "view": "Desktop 1280"},
+        {"path": "compare-c-desktop.png", "alt": "Orange header, three cards, warm background", "option": "c", "view": "Desktop 1280"},
+        {"path": "compare-a-phone.png", "alt": "Phone, green header, one card", "option": "a", "view": "Phone 390"},
+        {"path": "compare-b-phone.png", "alt": "Phone, mint header, two cards", "option": "b", "view": "Phone 390"},
+        {"path": "compare-c-phone.png", "alt": "Phone, orange header, three cards", "option": "c", "view": "Phone 390"}
+      ]
+    }
+  ]
+}

@@ -18,14 +18,19 @@ npx skills add cdelog/skills --skill qior
 
 QIOR, pronounced choir, means Question, Implications, Options, Recommendation.
 An agent prepares a question sheet, you choose answers, then copy the reply
-back into the conversation. Questions can include side by side pictures.
+back into the conversation. Questions can compare pictures or live HTML pages
+side by side.
 
 Each item contains one question sentence, one or two sentences explaining
-what the answer influences, then two to four options. A comes first and
+what the answer influences, then two to four options, or up to twelve when
+comparing files. A comes first and
 carries the recommendation when there is one. The optional note stays visible
 after selection. Clicking a selected option again clears the selection.
 
 Choose either format:
+
+Choose the [pool](#the-pool-every-projects-questions-in-one-place) instead when
+several agents or projects need you.
 
 | Format | What it provides | Requirements |
 | --- | --- | --- |
@@ -34,7 +39,7 @@ Choose either format:
 
 The skill is a complete folder. The agent supplies JSON and runs the renderer.
 It does not need to write HTML for each sheet. The output embeds its pictures,
-CSS, and scripts. It works locally with no QIOR server, account, API key, or
+CSS, and scripts. A sheet works locally with no QIOR server, account, API key, or
 network requests. Copying or downloading answers is the return step.
 
 ## How it works
@@ -44,8 +49,9 @@ option hides the alternate controls. Click the option again to deselect it.
 
 ![A question with option A selected and an optional note explaining the decision.](docs/screenshots/choose-an-answer.png)
 
-For a visual decision, compare the two pictures and choose a direction. Click
-either picture to enlarge it near its original position on the page.
+For a visual decision, compare 2 to 12 photos, screenshots, or live HTML pages.
+Click one to open it full screen. There you can flip between options in place,
+see them all side by side, view actual pixels, and choose.
 
 ![Two design pictures side by side, with option B selected and a note about the colored header.](docs/screenshots/compare-pictures.png)
 
@@ -57,6 +63,45 @@ Unanswered and deferred questions remain open.
 ![The compact plain-text reply containing question IDs, option letters, and comments, with a Copy answers button.](docs/screenshots/copy-decisions.png)
 
 These screenshots use the synthetic example packet included with the skill.
+
+## The pool: every project's questions in one place
+
+A sheet is a snapshot. It goes stale once the agent moves on, and each project
+makes its own. The pool is one live list that all your agents keep current, on
+a page where you answer them project by project.
+
+![The pool page with two projects, questions grouped by topic, and one marked as blocking work.](docs/screenshots/pool.png)
+
+```sh
+node skills/qior/scripts/pool.mjs serve
+```
+
+Open the address it prints. Then tell an agent that has the skill to put its
+questions in the QIOR pool.
+
+- **Grouped to spare you context switches.** You see one project at a time,
+  grouped by topic, with blocking questions first.
+- **Always current.** Agents reword, answer or withdraw their own questions.
+  If one changes while you are reading it, your answer is not applied to the
+  new wording. The page shows when each agent last confirmed its list.
+- **Follow-ups stay attached.** Choose "Ask first" and the agent's reply comes
+  back on the same question, above the options, with everything said before.
+- **Quick to clear.** A card leaves the list when you answer it, and Undo
+  brings it back. Wording changes come as small old and new cards, so approving
+  dozens takes a tap each.
+- **To-dos are separate.** A question you can't settle from your chair moves
+  to your to-do list. Each to-do names its chat, and "Let's do it" tells that
+  agent to get ready while you head there.
+- **Nothing disappears.** Settled and withdrawn questions stay in History with
+  the reason, and you can reopen them.
+- **No opinion on what gets asked.** Your workflow decides that. The pool only
+  carries the questions and answers.
+
+Answers wait in the pool until the agent looks. To wake it as soon as you
+send, add [a wake command](skills/qior/references/pool.md#wake-agents). The
+pool needs Node.js 22.13 or later and nothing else. It is a SQLite file in
+`~/.qior`, and the page is reachable only from your computer unless you
+allow another address. It does not sync between computers.
 
 ## Install the skill
 
@@ -94,7 +139,7 @@ instructions already there. In Kiro, a project steering path is
 `.kiro/steering/qior.md`.
 
 The note is independent of the skill and requires no Node installation. Use
-the skill when you want interactive HTML sheets and picture comparisons.
+the skill when you want interactive HTML sheets and file comparisons.
 
 ## Generate a sheet
 
@@ -120,6 +165,15 @@ node skills/qior/scripts/qior.mjs viewer --out output/viewer.html
 The viewer accepts question JSON or a saved progress file. Its answers live
 in the current tab until you copy or save them. It uses no browser storage.
 
+Compare files without writing any JSON. Pictures and HTML pages can be mixed:
+
+```sh
+node skills/qior/scripts/qior.mjs compare "Calm=skills/qior/examples/pages/calm.html" "Night=skills/qior/examples/pages/night.html" --out output/compare.html
+```
+
+A page keeps working inside the comparison. Its local styles, scripts, and
+pictures are folded in, and it runs in a sandbox with no network access.
+
 After installation, use the same commands with the absolute path to the
 installed `scripts/qior.mjs`. The skill folder has everything it needs.
 
@@ -127,7 +181,7 @@ installed `scripts/qior.mjs`. The skill folder has everything it needs.
 
 The renderer and its copied-skill workflow are tested with Node. Browser tests
 cover local HTML, copy fallback, exports, saved progress, selection toggling,
-picture positioning, and a phone-sized viewport. Actual skill loading in each
+picture and live page comparisons, and a phone-sized viewport. Actual skill loading in each
 agent and opening attachments on physical phones need testing in those clients.
 
 A mobile attachment preview may disable scripts. Open the file in a browser
@@ -136,7 +190,7 @@ host's file attachment or download capability to deliver HTML remotely.
 
 The sheet sends nothing automatically and does not resume an agent. Return
 the answers through the originating conversation. A generated HTML or saved
-progress file contains its question content and embedded pictures. Share it
+progress file contains its question content and embedded files. Share it
 only where you intend that content to go.
 
 ## Development
@@ -178,10 +232,10 @@ out of contributions. See [SECURITY.md](SECURITY.md).
 ```text
 skills/qior/
   SKILL.md                 Agent instructions
-  scripts/                 Node CLI, renderer, and response logic
+  scripts/                 Node CLIs, renderer, response logic, and the pool
   assets/                  Fixed HTML, CSS, and browser JavaScript
   examples/                Synthetic questions and pictures
-  references/              Input guide and JSON schema
+  references/              Input guide, JSON schema, and pool guide
   LICENSE                  License retained when the folder is copied
 steering/qior.md           Text-only instructions
 docs/demo/                 Demo packet and pictures for the published page
