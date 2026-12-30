@@ -173,3 +173,15 @@ test('text changes are approved line by line, listed as complete, and closed tog
   assert.deepEqual(pool.update(packet({close:[{keys:['a','b'], note:'Shipped.'}]})).closed, ['a','b']);
   pool.close();
 });
+
+test('a pool from before agents had names still opens', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'qior-pool-old-'));
+  const old = new DatabaseSync(join(home, 'pool.db'));
+  old.exec("CREATE TABLE sources(project TEXT NOT NULL COLLATE NOCASE, source TEXT NOT NULL COLLATE NOCASE, address TEXT NOT NULL DEFAULT '', confirmed_at INTEGER, seen_at INTEGER, refresh_at INTEGER, wake_error TEXT NOT NULL DEFAULT '', PRIMARY KEY(project, source)); INSERT INTO sources(project,source) VALUES('Demo','lead')");
+  old.close();
+  const pool = await openPool(home);
+  pool.update(packet({agent:'Demo chat'}));
+  pool.update(packet());
+  assert.equal(pool.view().sources[0].agent, 'Demo chat');
+  pool.close();
+});

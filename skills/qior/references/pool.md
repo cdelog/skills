@@ -28,6 +28,7 @@ One packet carries every kind of change. All lists are optional.
   "project": "Habit tracker",
   "source": "lead",
   "address": "chat-id-for-the-wake-command",
+  "agent": "Habit tracker",
   "complete": true,
   "questions": [{
     "key": "streak-rule",
@@ -48,6 +49,8 @@ One packet carries every kind of change. All lists are optional.
 - `source` names your role, such as "lead". Keep it the same when a new chat
   takes over the work, so the new chat inherits the questions.
 - `address` is where a wake command can reach you. See below.
+- `agent` is the name of your chat as the user sees it, so they know where to
+  go for a to-do. It defaults to the project name.
 - `key` names the decision and never changes. Send the same key again to
   reword a question. The earlier wording stays in its history.
 - `topic` groups questions that need the same context in the user's head. Use
@@ -112,9 +115,14 @@ Each item holds the question as answered, the answer, and the earlier thread:
 - `clarify`: they need something first. Send a `replies` entry, or put `reply`
   on the reworded question. It returns to them as the same question, with the
   exchange attached. Never open a new question for a follow-up.
-- `done`: they finished a to-do. `note` holds what they found out.
+- `done`: they finished a to-do by themselves. `note` holds what they found out.
 
 Items stay in the inbox until you close, reword or reply to them.
+
+**When a notice says the user pressed "Let's do it",** they are coming to your
+chat to do that to-do with you. Do every part you can first, then give them one
+step at a time. Close the to-do yourself when it is finished. It is not an
+answer, so it is not in the inbox, and it approves nothing.
 
 **If an answer conflicts with work done since you asked,** don't undo the work
 and don't ignore the answer. Reply on the same question with what you did, why,

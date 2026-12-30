@@ -90,7 +90,8 @@ questions in the QIOR pool.
   brings it back. Wording changes come as small old and new cards, so approving
   dozens takes a tap each.
 - **To-dos are separate.** A question you can't settle from your chair moves
-  to your to-do list, and the agent hears back when you mark it done.
+  to your to-do list. Each to-do names its chat, and "Let's do it" tells that
+  agent to get ready while you head there.
 - **Nothing disappears.** Settled and withdrawn questions stay in History with
   the reason, and you can reopen them.
 - **No opinion on what gets asked.** Your workflow decides that. The pool only

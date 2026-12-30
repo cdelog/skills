@@ -1,5 +1,7 @@
 import {test, expect} from '@playwright/test';
-import {readFile} from 'node:fs/promises';
+import {readFile, writeFile, mkdtemp} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {openPool} from '../skills/qior/scripts/pool-store.mjs';
 import {embedFiles} from '../skills/qior/scripts/render.mjs';
 import {startServer} from '../skills/qior/scripts/pool-server.mjs';
@@ -134,4 +136,32 @@ test('a double tap answers one question, not the one that slides into its place'
   await page.mouse.dblclick(box.x + 20, box.y + 20, {delay:20});
   await page.waitForTimeout(300);
   await expect(page.locator('.edit')).toHaveCount(2);
+});
+
+test('a to-do names its chat, and tells that agent to get ready', async ({page}) => {
+  const dir = await mkdtemp(join(tmpdir(), 'qior-start-')), log = join(dir, 'log.txt');
+  await writeFile(join(dir, 'wake.mjs'), "import {appendFileSync} from 'node:fs';let t='';for await(const c of process.stdin)t+=c;if(process.argv[3]==='broken')process.exit(1);appendFileSync(process.argv[2],process.argv[3]+'\\n'+t);");
+  const waking = await startServer({pool, home:'missing-home', port:0, wake:[process.execPath, join(dir, 'wake.mjs'), log, '{address}']});
+  try {
+    pool.update({project:'Garden planner', source:'lead', address:'garden-chat', agent:'Garden helper', tasks:[{key:'soil', task:'Test the soil by the fence.', detail:'The kit is in the shed.'}]});
+    pool.update({project:'Garage', source:'lead', address:'broken', tasks:[{key:'lamp', task:'Hang the lamp.'}]});
+    await page.setViewportSize({width:390, height:844});
+    await page.goto(waking.url);
+    await page.getByRole('button', {name:/^To do/}).click();
+    const soil = card(page, 'Test the soil');
+    await expect(soil.getByText('Garden helper chat')).toBeVisible();
+    await soil.getByRole('textbox').fill('I have ten minutes.');
+    await soil.getByRole('button', {name:'Let’s do it'}).click();
+    await expect(soil.getByText('Garden helper is getting ready.')).toBeVisible();
+    await shot(page, '9-todo-started');
+    const sent = await readFile(log, 'utf8');
+    expect(sent).toMatch(/^garden-chat\n/);
+    expect(sent).toContain('Test the soil by the fence.\nThe kit is in the shed.\n\nThe owner added: I have ten minutes.');
+    await card(page, 'Hang the lamp').getByRole('button', {name:'Let’s do it'}).click();
+    await expect(page.locator('#status')).toHaveText(/didn’t get through/);
+    await expect(card(page, 'Hang the lamp').getByText('is getting ready')).toHaveCount(0);
+    expect(pool.update({project:'Garage', source:'lead', close:[{key:'lamp', note:'Hung.'}]}).refused).toHaveLength(1);
+    expect(pool.update({project:'Garden planner', source:'lead', close:[{key:'soil', note:'The soil is fine.'}]}).closed).toEqual(['soil']);
+    await expect(soil).toHaveCount(0);
+  } finally { await new Promise(done => { waking.server.close(done); waking.server.closeAllConnections(); }); }
 });
