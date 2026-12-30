@@ -104,10 +104,13 @@ test('the pool compares photos and live pages, and answering keeps pages in plac
     const frame = home.locator('iframe').first();
     await expect(frame.contentFrame().getByText('Good morning')).toBeVisible();
     await frame.contentFrame().getByRole('button').evaluate(button => button.click());
-    await home.getByRole('button', {name:/^a Calm/}).click();
-    await expect(home.getByText('Saved', {exact:true})).toBeVisible();
+    await home.getByRole('button', {name:'Ask first'}).click();
+    await expect(home.getByRole('button', {name:'Save question'})).toBeVisible();
     await expect(frame.contentFrame().getByText('Done for today')).toBeVisible();
     await shot(page, 'c6-pool-pages');
+    await home.getByRole('button', {name:'Cancel'}).click();
+    await home.getByRole('button', {name:/^a Calm/}).click();
+    await expect(home).toHaveCount(0);
     await page.getByRole('button', {name:'Open C full screen'}).click();
     await page.locator('#viewer-side').click();
     await shot(page, 'c7-pool-side');

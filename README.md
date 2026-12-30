@@ -86,6 +86,9 @@ questions in the QIOR pool.
   new wording. The page shows when each agent last confirmed its list.
 - **Follow-ups stay attached.** Choose "Ask first" and the agent's reply comes
   back on the same question, above the options, with everything said before.
+- **Quick to clear.** A card leaves the list when you answer it, and Undo
+  brings it back. Wording changes come as small old and new cards, so approving
+  dozens takes a tap each.
 - **To-dos are separate.** A question you can't settle from your chair moves
   to your to-do list, and the agent hears back when you mark it done.
 - **Nothing disappears.** Settled and withdrawn questions stay in History with

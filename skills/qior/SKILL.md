@@ -75,6 +75,8 @@ A page is laid out at the width in the view's name, so one file can serve both.
   Resize camera photos to about 2000 pixels wide, to keep the file quick to open.
 - The user can view one at a time, flip in place, see all of them side by
   side, and choose from there. You don't need to build a comparison page.
+- Files are for things the user looks at. To get wording approved, use `edits`
+  in [the pool](references/pool.md), which shows each old and new line as text.
 
 ## Choose where the questions go
 
