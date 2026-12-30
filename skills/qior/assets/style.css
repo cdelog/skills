@@ -19,3 +19,4 @@ header,.intro,#loader,.status-row,#status{margin-inline:12px}
 .scroller .page-frame{position:absolute;inset:0;height:100%;background:#0b0f12}.actual .scroller .page-frame{overflow:auto}.side:not(.actual) .scroller iframe{pointer-events:auto}
 .scroller{touch-action:pan-y pinch-zoom}#viewer #viewer-choose{background:#9bd9bf;color:#10201a;border-color:#9bd9bf;font-weight:650}#viewer #viewer-choose:disabled{opacity:1;background:#21372f;color:#9bd9bf}
 @media(max-width:600px){.pictures .picture-row,[data-cols] .picture-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}[data-cols="1"] .picture-row{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.pane-label{top:auto;bottom:4px;left:4px;font-size:14px;padding:4px 7px;border-radius:6px}}
